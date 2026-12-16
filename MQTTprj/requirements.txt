@@ -1,0 +1,2 @@
+paho-mqtt==2.2.0
+PyMySQL==1.2.4

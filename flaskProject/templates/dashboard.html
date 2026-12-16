@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>传感器实时监控看板</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/dashboard.css') }}">
+</head>
+<body>
+  <header class="topbar">
+    <h1>传感器实时监控看板</h1>
+    <div class="meta">
+      <span id="status">加载中…</span>
+      <span>最后更新：<span id="last-update">--</span></span>
+    </div>
+  </header>
+
+  <main>
+    <section id="device-cards" class="device-cards">
+      <p class="empty">加载中…</p>
+    </section>
+
+    <section class="charts">
+      <div id="temp-chart" class="chart"></div>
+      <div id="humidity-chart" class="chart"></div>
+    </section>
+  </main>
+
+  <script src="https://cdn.jsdelivr.net/npm/echarts@5/dist/echarts.min.js"></script>
+  <script src="{{ url_for('static', filename='js/dashboard.js') }}"></script>
+</body>
+</html>
