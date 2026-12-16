@@ -59,8 +59,10 @@ python app.py
 
 ## 协作约定
 
-- `main` 分支保持可运行，不直接 push
-- 功能分支命名：`feature/xxx`、`fix/xxx`
-- 开工前先 `git pull` 更新 `main`；小步提交，提交信息前缀用 `feat:` / `fix:` / `docs:`
-- 通过 Pull Request 合并，至少 1 名队友审阅
+完整的协作与改动规范见 **[CONTRIBUTING.md](CONTRIBUTING.md)**，要点：
+
+- `main` 分支保持可运行，禁止直接 push，只通过 Pull Request 合入
+- 从最新 `main` 切出 `feature/xxx`、`fix/xxx` 分支开发，小步提交
+- 提交信息格式 `<type>(<scope>): <说明>`，前缀用 `feat:` / `fix:` / `docs:` 等
+- 通过 Pull Request 合并，至少 1 名队友 Review 并 Approve
 - **不要提交** `config.py`、`.venv/`、`.idea/`、`__pycache__/`（均已在 `.gitignore` 忽略）

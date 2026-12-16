@@ -56,6 +56,8 @@ docs/superpowers/specs/     设计文档
 
 ## 三人协作约定
 
+完整规范见仓库根目录 [CONTRIBUTING.md](../CONTRIBUTING.md)，要点：
+
 - `main` 分支保持可运行，不直接 push
 - 功能分支：`feature/backend-api`、`feature/page-style`、`feature/js-chart`
 - 开工前先 pull/rebase 最新 `main`；小步提交、勤合并
