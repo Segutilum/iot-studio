@@ -8,6 +8,8 @@
 传感器/设备 ──MQTT──▶ EMQX ──订阅──▶ MQTTprj ──写入──▶ MySQL (my_db.mqtt_data) ──查询──▶ flaskProject ──HTTP──▶ 浏览器看板
 ```
 
+`mqtt_data` 字段：`device_id`、`temperature`、`humidity`、`co2`、`smoke`、`alarm`、`created_at`。MQTT 消息格式见 [MQTTprj/README.md](MQTTprj/README.md)，表结构和接口字段见 [flaskProject/backend/README.md](flaskProject/backend/README.md)。
+
 ## 目录结构
 
 | 目录 | 说明 |
@@ -30,6 +32,12 @@ cd iot-studio
 
 ```bash
 mysql -u root -p < flaskProject/backend/schema.sql
+```
+
+已有数据库不要重复执行 `schema.sql`，改为执行迁移脚本，增加 CO₂、烟感、报警字段：
+
+```bash
+mysql -u root -p < flaskProject/backend/migrations/20261217_add_co2_smoke_alarm.sql
 ```
 
 ### 3. 运行 MQTT 入库模块

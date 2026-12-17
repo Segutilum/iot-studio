@@ -4,27 +4,77 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>传感器实时监控看板</title>
+  <link rel="icon" type="image/svg+xml" href="static/favicon.svg">
   <link rel="stylesheet" href="static/css/dashboard.css">
 </head>
 <body>
-  <header class="topbar">
-    <h1>传感器实时监控看板</h1>
-    <div class="meta">
-      <span id="status">加载中…</span>
-      <span>最后更新：<span id="last-update">--</span></span>
-    </div>
-  </header>
+  <div class="page-shell">
+    <header class="topbar">
+      <div class="title-block">
+        <p class="eyebrow">IOT MONITOR</p>
+        <h1>传感器实时监控看板</h1>
+        <p class="subtitle">MQTT 数据入库 · 温度 / 湿度 / CO₂ / 烟感实时监测</p>
+      </div>
+      <div class="meta">
+        <span id="status" class="status" aria-live="polite">加载中…</span>
+        <span class="meta-item">最后更新：<span id="last-update">--</span></span>
+      </div>
+    </header>
 
-  <main>
-    <section id="device-cards" class="device-cards">
-      <p class="empty">加载中…</p>
-    </section>
+    <main>
+      <section class="stat-grid" aria-label="数据概览">
+        <article class="stat-card">
+          <span class="stat-label">接入设备</span>
+          <div class="stat-value"><strong id="stat-device-count">--</strong><span class="stat-unit">台</span></div>
+        </article>
+        <article class="stat-card">
+          <span class="stat-label">平均温度</span>
+          <div class="stat-value"><strong id="stat-avg-temp">--</strong><span class="stat-unit">°C</span></div>
+        </article>
+        <article class="stat-card">
+          <span class="stat-label">平均湿度</span>
+          <div class="stat-value"><strong id="stat-avg-humidity">--</strong><span class="stat-unit">%</span></div>
+        </article>
+        <article class="stat-card">
+          <span class="stat-label">历史数据点</span>
+          <div class="stat-value"><strong id="stat-history-count">--</strong><span class="stat-unit">条</span></div>
+        </article>
+      </section>
 
-    <section class="charts">
-      <div id="temp-chart" class="chart"></div>
-      <div id="humidity-chart" class="chart"></div>
-    </section>
-  </main>
+      <section class="toolbar" aria-label="图表设备选择与刷新">
+        <div class="filter-group">
+          <label for="device-filter">图表设备</label>
+          <select id="device-filter" disabled>
+            <option value="">加载中…</option>
+          </select>
+        </div>
+        <div class="toolbar-actions">
+          <span class="refresh-hint">每 2 秒自动刷新</span>
+          <button id="refresh-button" class="btn" type="button">立即刷新</button>
+        </div>
+      </section>
+
+      <section id="device-cards" class="device-cards">
+        <p class="empty">加载中…</p>
+      </section>
+
+      <section class="charts" aria-label="历史趋势">
+        <article class="chart-panel">
+          <header class="chart-head">
+            <div>
+              <h2>历史监测趋势</h2>
+              <p>温度 / 湿度 / CO₂ / 烟感 / 报警事件</p>
+            </div>
+            <div class="chart-actions">
+              <span class="chart-tag" id="chart-device-label">当前设备：--</span>
+              <button id="reset-zoom" class="btn btn-ghost" type="button">重置缩放</button>
+            </div>
+          </header>
+          <div id="history-chart" class="chart" role="img" aria-label="温度、湿度、CO₂、烟感和报警事件历史趋势图"></div>
+        </article>
+      </section>
+    </main>
+  </div>
 
   <script src="https://cdn.jsdelivr.net/npm/echarts@5/dist/echarts.min.js"></script>
   <script src="static/js/dashboard.js"></script>
