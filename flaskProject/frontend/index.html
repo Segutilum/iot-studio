@@ -16,6 +16,8 @@
         <p class="subtitle">MQTT 数据入库 · 温度 / 湿度 / CO₂ / 烟感实时监测</p>
       </div>
       <div class="meta">
+        <span class="meta-item">当前账号：<span id="current-user">--</span></span>
+        <button id="logout" class="btn btn-ghost" type="button">退出登录</button>
         <span id="status" class="status" aria-live="polite">加载中…</span>
         <span class="meta-item">最后更新：<span id="last-update">--</span></span>
       </div>
@@ -77,6 +79,7 @@
   </div>
 
   <script src="https://cdn.jsdelivr.net/npm/echarts@5/dist/echarts.min.js"></script>
+  <script src="static/js/api.js"></script>
   <script src="static/js/dashboard.js"></script>
 </body>
 </html>

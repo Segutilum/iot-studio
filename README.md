@@ -65,6 +65,8 @@ python backend/app.py
 
 浏览器访问 <http://127.0.0.1:5000/>
 
+首次访问会进入登录页，可点击“注册账号”创建账号后查看原有看板。已有数据库只需在原配置对应的数据库中执行 `flaskProject/backend/migrations/20261217_add_users.sql` 新增账号表，数据库连接配置和传感器表保持原样。请勿为增加账号功能重复执行含示例数据的 `schema.sql`。详见 [账号功能说明](flaskProject/backend/README.md#账号功能已有项目升级)。
+
 ## 协作约定
 
 完整的协作与改动规范见 **[CONTRIBUTING.md](CONTRIBUTING.md)**，要点：

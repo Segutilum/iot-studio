@@ -6,6 +6,7 @@ import pymysql
 from flask import Flask, jsonify, request, send_from_directory
 
 from config import DB_CONFIG
+from auth import install_auth
 
 FRONTEND_DIR = Path(__file__).resolve().parent.parent / 'frontend'
 
@@ -53,6 +54,8 @@ def query_db(sql, params=None):
         conn.close()
     return [serialize_row(row) for row in rows]
 
+
+install_auth(app, get_db_conn, FRONTEND_DIR)
 
 
 

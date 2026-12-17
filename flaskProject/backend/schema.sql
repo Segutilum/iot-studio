@@ -16,6 +16,14 @@ CREATE TABLE IF NOT EXISTS mqtt_data (
   PRIMARY KEY (id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
+-- 用户账号独立存储，不关联或修改传感器记录
+CREATE TABLE IF NOT EXISTS users (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  username VARCHAR(32) NOT NULL UNIQUE,
+  password_hash VARCHAR(255) NOT NULL,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
 -- 示例数据：dev1、dev2 各 5 条，包含温度报警和烟雾报警各一条
 INSERT INTO mqtt_data (device_id, temperature, humidity, co2, smoke, alarm, created_at) VALUES
 ('dev1', 25.50, 59.00, 520, 0, 0, NOW() - INTERVAL 8 SECOND),

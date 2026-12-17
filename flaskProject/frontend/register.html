@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>注册 · 物联网云监控</title>
+<link rel="stylesheet" href="/static/css/dashboard.css">
+<link rel="stylesheet" href="/static/css/auth.css">
+<script defer src="/static/js/api.js">
+</script>
+</head>
+<body class="auth-body">
+<section class="auth-card">
+<div class="brand">◈ IoT ENVIRONMENT</div>
+<h1>传感器实时监控看板</h1>
+<p class="muted">创建账号，查看环境监测数据</p>
+<form id="auth-form">
+<label>用户名<input name="username" required minlength="3" maxlength="32" autocomplete="username" placeholder="3–32位字母、数字、下划线">
+</label>
+<label>密码<input name="password" type="password" required minlength="8" maxlength="128" autocomplete="new-password" placeholder="至少8位，包含字母和数字">
+</label>
+<label>确认密码<input name="confirm" type="password" required autocomplete="new-password">
+</label>
+<p id="message" role="alert">
+</p>
+<button type="submit">创建账号</button>
+</form>
+<p>已有账号？ <a href="/login.html">前往登录</a>
+</p>
+</section>
+<script defer src="/static/js/auth.js">
+</script>
+</body>
+</html>

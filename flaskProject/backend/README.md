@@ -5,6 +5,27 @@ Flask + MySQL + ECharts 的传感器数据实时监控看板。
 - 每设备卡片显示最新温度、湿度、CO₂、烟感和报警状态
 - 温度/湿度/CO₂/烟感合并为一张趋势图，按当前设备展示，报警事件用红色三角标记
 - 每 2 秒自动刷新
+- 支持账号注册、登录和退出；登录后才能访问看板和传感器接口，账号保存在同一项目数据库的独立 `users` 表中，密码只保存哈希。
+
+## 账号功能（已有项目升级）
+
+沿用原有 `backend/config.py` 的 `DB_CONFIG`，数据库名称、连接信息和 `mqtt_data` 结构均不变。在数据库工具中选中该配置对应的数据库，只执行一次 `backend/migrations/20261217_add_users.sql`，新增 `users` 表。脚本使用 `CREATE TABLE IF NOT EXISTS`，不清空数据、不插入示例记录。应用启动和登录时不会自动建库或改表。
+
+新环境仍按下方原流程配置和初始化，`schema.sql` 已包含账号表。已有数据库不要重跑 `schema.sql`。
+
+访问 `/` 会先进入登录页；点击“注册账号”创建账号，注册成功后回到登录页。用户名为 3–32 位字母、数字、下划线，且以字母开头；密码为 8–128 位并包含字母和数字。登录后保留原有看板，右上角显示当前账号并提供退出按钮。
+
+会话密钥默认保存在本地 `backend/instance/.session-secret`，已忽略，不提交 Git；也可通过环境变量 `SECRET_KEY` 提供稳定密钥。前端继续由同一个 Flask 进程托管，无新增端口或第三方依赖。
+
+新增接口：`GET /api/session` 返回登录用户和 CSRF 令牌；`POST /api/register`、`POST /api/login` 接收 JSON 的 `username` 和 `password`；`POST /api/logout` 退出。所有账号 POST 请求携带 `/api/session` 返回的 `X-CSRF-Token`，登录成功后使用新令牌。未登录访问传感器 API 返回 JSON 和 HTTP 401，已登录时原有数据格式不变。
+
+验证（在仓库根目录执行，不访问真实数据库）：
+
+```powershell
+python -m unittest discover -s flaskProject/backend/tests -v
+```
+
+`test_auth.py` 中的真实 MySQL 集成测试默认跳过。仅在专用测试 MySQL 环境中配置好 `backend/config.py`，并明确设置 `$env:IOT_TEST_MYSQL='1'` 才会运行；它会创建随机命名的 `iot_auth_test_*` 数据库并在测试结束后清理，需要建库权限。
 
 ## 目录结构
 

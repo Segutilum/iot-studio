@@ -434,6 +434,10 @@ function renderDashboard() {
 
 async function fetchJson(url) {
   const response = await fetch(url);
+  if (response.status === 401) {
+    location.replace('/login.html');
+    throw new Error('请先登录');
+  }
   if (!response.ok) throw new Error(`HTTP ${response.status}`);
   return response.json();
 }
@@ -497,5 +501,9 @@ cardsEl.addEventListener('click', (event) => {
 refreshButtonEl.addEventListener('click', refresh);
 resetZoomEl.addEventListener('click', resetZoom);
 
-refresh();
-setInterval(refresh, POLL_INTERVAL);
+window.pageReady.then((ready) => {
+  if (ready) {
+    refresh();
+    setInterval(refresh, POLL_INTERVAL);
+  }
+});
