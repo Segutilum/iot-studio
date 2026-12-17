@@ -1,12 +1,25 @@
 from datetime import datetime
 from decimal import Decimal
+from pathlib import Path
 
 import pymysql
-from flask import Flask, jsonify, render_template, request
+from flask import Flask, jsonify, request, send_from_directory
 
 from config import DB_CONFIG
 
-app = Flask(__name__)
+FRONTEND_DIR = Path(__file__).resolve().parent.parent / 'frontend'
+
+app = Flask(
+    __name__,
+    static_folder=str(FRONTEND_DIR / 'static'),
+    static_url_path='/static',
+)
+
+
+# 页面入口：返回前端首页
+@app.route('/')
+def dashboard():
+    return send_from_directory(str(FRONTEND_DIR), 'index.html')
 
 
 # 数据库连接
@@ -41,9 +54,6 @@ def query_db(sql, params=None):
     return [serialize_row(row) for row in rows]
 
 
-@app.route('/')
-def index():
-    return render_template('dashboard.html')
 
 
 # 接口1：每个设备最新一条

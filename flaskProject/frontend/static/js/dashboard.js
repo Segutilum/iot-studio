@@ -8,6 +8,9 @@ const cardsEl = document.getElementById('device-cards');
 const tempChart = echarts.init(document.getElementById('temp-chart'));
 const humidityChart = echarts.init(document.getElementById('humidity-chart'));
 
+const API_BASE = '';  // 同源访问：页面由 Flask 托管，API 走 /api/*
+
+
 window.addEventListener('resize', () => {
   tempChart.resize();
   humidityChart.resize();
@@ -81,8 +84,8 @@ async function fetchJson(url) {
 async function refresh() {
   try {
     const [latest, history] = await Promise.all([
-      fetchJson('/api/sensor/latest'),
-      fetchJson(`/api/sensor/history?limit=${HISTORY_LIMIT}`),
+      fetchJson(`${API_BASE}/api/sensor/latest`),
+      fetchJson(`${API_BASE}/api/sensor/history?limit=${HISTORY_LIMIT}`),
     ]);
 
     renderCards(latest);

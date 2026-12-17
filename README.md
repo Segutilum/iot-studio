@@ -12,7 +12,7 @@
 
 | 目录 | 说明 |
 |---|---|
-| `flaskProject/` | Web 后端（Flask）+ 前端看板（ECharts），详见 [flaskProject/README.md](flaskProject/README.md) |
+| `flaskProject/` | Web 后端（Flask）+ 前端看板（ECharts），详见 [flaskProject/backend/README.md](flaskProject/backend/README.md) |
 | `MQTTprj/` | MQTT 订阅客户端，把传感器 JSON 数据写入 MySQL，详见 [MQTTprj/README.md](MQTTprj/README.md) |
 
 ## 快速开始
@@ -29,7 +29,7 @@ cd iot-studio
 ### 2. 初始化数据库
 
 ```bash
-mysql -u root -p < flaskProject/schema.sql
+mysql -u root -p < flaskProject/backend/schema.sql
 ```
 
 ### 3. 运行 MQTT 入库模块
@@ -50,9 +50,9 @@ python mqtt_sub_mysql.py
 cd flaskProject
 python -m venv .venv
 # 激活虚拟环境同上
-pip install -r requirements.txt
-cp config.example.py config.py    # 编辑并填入本机 MySQL 密码
-python app.py
+pip install -r backend/requirements.txt
+cp backend/config.example.py backend/config.py    # 编辑并填入本机 MySQL 密码
+python backend/app.py
 ```
 
 浏览器访问 <http://127.0.0.1:5000/>
