@@ -391,7 +391,17 @@ function updateChart(chart, option, preserveZoom) {
     if (previous && Array.isArray(previous.dataZoom) && previous.dataZoom.length) {
       option.dataZoom = option.dataZoom.map((item, index) => {
         const old = previous.dataZoom[index];
-        if (old && Number.isFinite(old.start) && Number.isFinite(old.end)) {
+        if (!old) return item;
+
+        // 已缩放时保留绝对时间范围，避免新数据改变数据范围后缩放窗口跟着漂移。
+        const isZoomed = Number.isFinite(old.start) && Number.isFinite(old.end)
+          && (old.start > 0.01 || old.end < 99.99);
+        if (isZoomed && Number.isFinite(old.startValue) && Number.isFinite(old.endValue)) {
+          const { start, end, ...rest } = item;
+          return { ...rest, startValue: old.startValue, endValue: old.endValue };
+        }
+
+        if (Number.isFinite(old.start) && Number.isFinite(old.end)) {
           return { ...item, start: old.start, end: old.end };
         }
         return item;
