@@ -127,9 +127,9 @@ chore(mqtt): 固定 paho-mqtt 依赖版本
 
 ### 5.3 跨模块接口约定
 
-- 数据库表结构以 `flaskProject/backend/schema.sql` 为准；修改表结构时必须同步更新该文件、`flaskProject/backend/migrations/` 下的升级脚本，并在群里通知所有人。
-- MQTT 消息格式为 JSON：`{"device_id": "...", "temperature": 25.6, "humidity": 60, "co2": 600, "smoke": 0, "alarm": 0}`；字段变化需同时同步 `MQTTprj`、`flaskProject` 的表结构和接口，并更新对应文档。
-- 后端接口（`GET /api/sensor/latest`、`GET /api/sensor/history`）发生变化时，同步更新 `flaskProject/backend/README.md` 并通知前端负责人。
+- 数据库表结构以 `flaskProject/schema.sql` 为准；修改表结构时必须同步更新该文件，并在群里通知所有人。
+- MQTT 消息格式为 JSON：`{"device_id": "...", "temperature": 25.6, "humidity": 60}`；字段变化需同时同步 `MQTTprj` 与 `flaskProject`。
+- 后端接口（`GET /api/sensor/latest`、`GET /api/sensor/history`）发生变化时，同步更新 `flaskProject/README.md` 并通知前端负责人。
 - 接口、字段、表结构的变更必须先沟通、后改代码，不允许单方面修改。
 
 ### 5.4 编码约定
@@ -147,7 +147,6 @@ chore(mqtt): 固定 paho-mqtt 依赖版本
 - [ ] 提交信息与 PR 标题符合规范
 - [ ] 新增依赖已写入 `requirements.txt` 并固定版本
 - [ ] 对数据库表、MQTT 消息格式、接口的影响已同步给相关成员和文档
-- [ ] 数据库表结构变更已同步 `schema.sql` 和 `migrations/` 下的升级脚本
 
 ## 7. 管理员设置建议
 

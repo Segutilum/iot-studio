@@ -1,2 +1,0 @@
-# 运行 scripts/simulate_mqtt.py 所需依赖
-paho-mqtt>=2.0,<3.0
