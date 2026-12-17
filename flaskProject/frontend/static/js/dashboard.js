@@ -1,6 +1,8 @@
 const POLL_INTERVAL = 2000;
 const HISTORY_LIMIT = 30;
 const API_BASE = '';  // 同源访问：页面由 Flask 托管，API 走 /api/*
+const CO2_AXIS_MIN = 0;
+const CO2_AXIS_MAX = 1000;
 
 const statusEl = document.getElementById('status');
 const lastUpdateEl = document.getElementById('last-update');
@@ -52,11 +54,6 @@ function toNumber(value) {
 function formatValue(value, digits = 1) {
   const number = toNumber(value);
   return Number.isFinite(number) ? number.toFixed(digits) : '--';
-}
-
-function parseTime(text) {
-  if (typeof text !== 'string') return NaN;
-  return new Date(text.replace(' ', 'T')).getTime();
 }
 
 function showChartUnavailable(containerId) {
@@ -197,15 +194,10 @@ function updateDeviceOptions(devices) {
 }
 
 function seriesData(rows, key) {
-  const points = [];
-  rows.forEach((row) => {
-    const time = parseTime(row.created_at);
+  return rows.map((row) => {
     const value = toNumber(row[key]);
-    if (Number.isFinite(time) && Number.isFinite(value)) {
-      points.push([time, value]);
-    }
+    return Number.isFinite(value) ? value : null;
   });
-  return points;
 }
 
 function buildHistoryOption(rows) {
@@ -222,12 +214,11 @@ function buildHistoryOption(rows) {
 
   const narrow = window.innerWidth <= 720;
   const alarmPoints = [];
-  rows.forEach((row) => {
+  rows.forEach((row, index) => {
     if (Number(row.alarm) === 1) {
-      const time = parseTime(row.created_at);
       const temperature = toNumber(row.temperature);
-      if (Number.isFinite(time) && Number.isFinite(temperature)) {
-        alarmPoints.push([time, temperature]);
+      if (Number.isFinite(temperature)) {
+        alarmPoints.push([index, temperature]);
       }
     }
   });
@@ -261,11 +252,20 @@ function buildHistoryOption(rows) {
       bottom: 84,
     },
     xAxis: {
-      type: 'time',
+      type: 'category',
       name: '时间',
       boundaryGap: false,
+      data: rows.map((row) => row.created_at || ''),
       axisLine: { lineStyle: { color: '#d8e2ef' } },
-      axisLabel: { color: '#7b8ba3', fontSize: 11, hideOverlap: true },
+      axisLabel: {
+        color: '#7b8ba3',
+        fontSize: 11,
+        hideOverlap: true,
+        formatter: (value) => {
+          const text = String(value ?? '');
+          return text.length >= 19 ? text.slice(11, 19) : text;
+        },
+      },
       splitLine: { show: false },
     },
     yAxis: [
@@ -282,7 +282,9 @@ function buildHistoryOption(rows) {
         type: 'value',
         name: 'CO₂ (ppm)',
         position: 'right',
-        scale: true,
+        min: CO2_AXIS_MIN,
+        max: CO2_AXIS_MAX,
+        interval: 200,
         nameTextStyle: { color: '#7b8ba3', fontSize: 12 },
         axisLabel: { color: '#7b8ba3', fontSize: 11 },
         splitLine: { show: false },
@@ -315,6 +317,7 @@ function buildHistoryOption(rows) {
         textStyle: { color: '#7b8ba3', fontSize: 10 },
       },
     ],
+    // 始终显示数据点：缩放后窗口内可能只剩一个点，若隐藏 symbol，整条线会看起来消失
     series: [
       {
         name: '温度 (°C)',
@@ -322,7 +325,7 @@ function buildHistoryOption(rows) {
         yAxisIndex: 0,
         data: temperatureData,
         smooth: 0.2,
-        showSymbol: temperatureData.length <= 1,
+        showSymbol: true,
         symbol: 'circle',
         symbolSize: 6,
         lineStyle: { width: 2 },
@@ -333,7 +336,7 @@ function buildHistoryOption(rows) {
         yAxisIndex: 0,
         data: humidityData,
         smooth: 0.2,
-        showSymbol: humidityData.length <= 1,
+        showSymbol: true,
         symbol: 'circle',
         symbolSize: 6,
         lineStyle: { width: 2 },
@@ -344,7 +347,7 @@ function buildHistoryOption(rows) {
         yAxisIndex: 1,
         data: co2Data,
         smooth: 0.2,
-        showSymbol: co2Data.length <= 1,
+        showSymbol: true,
         symbol: 'circle',
         symbolSize: 6,
         lineStyle: { width: 2 },
@@ -355,7 +358,7 @@ function buildHistoryOption(rows) {
         yAxisIndex: 2,
         step: 'end',
         data: smokeData,
-        showSymbol: smokeData.length <= 1,
+        showSymbol: true,
         symbol: 'circle',
         symbolSize: 7,
         lineStyle: { width: 2 },
@@ -390,7 +393,17 @@ function updateChart(chart, option, preserveZoom) {
     if (previous && Array.isArray(previous.dataZoom) && previous.dataZoom.length) {
       option.dataZoom = option.dataZoom.map((item, index) => {
         const old = previous.dataZoom[index];
-        if (old && Number.isFinite(old.start) && Number.isFinite(old.end)) {
+        if (!old) return item;
+
+        // 已缩放时保留当前可见窗口，避免刷新后缩放位置变化。
+        const isZoomed = Number.isFinite(old.start) && Number.isFinite(old.end)
+          && (old.start > 0.01 || old.end < 99.99);
+        if (isZoomed && Number.isFinite(old.startValue) && Number.isFinite(old.endValue)) {
+          const { start, end, ...rest } = item;
+          return { ...rest, startValue: old.startValue, endValue: old.endValue };
+        }
+
+        if (Number.isFinite(old.start) && Number.isFinite(old.end)) {
           return { ...item, start: old.start, end: old.end };
         }
         return item;
