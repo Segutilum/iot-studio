@@ -1,6 +1,9 @@
 const POLL_INTERVAL = 2000;
 const HISTORY_LIMIT = 30;
 const API_BASE = '';  // 同源访问：页面由 Flask 托管，API 走 /api/*
+const CO2_AXIS_MIN = 0;
+const CO2_AXIS_MAX = 1000;
+const MAX_GAP_MS = 5 * 60 * 1000;
 
 const statusEl = document.getElementById('status');
 const lastUpdateEl = document.getElementById('last-update');
@@ -198,12 +201,19 @@ function updateDeviceOptions(devices) {
 
 function seriesData(rows, key) {
   const points = [];
+  let previousTime = null;
   rows.forEach((row) => {
     const time = parseTime(row.created_at);
-    const value = toNumber(row[key]);
-    if (Number.isFinite(time) && Number.isFinite(value)) {
-      points.push([time, value]);
+    if (!Number.isFinite(time)) return;
+
+    // 数据中断超过 5 分钟时插入空值，让折线断开，避免跨过长时间空档连成一条长线。
+    if (previousTime !== null && time - previousTime > MAX_GAP_MS) {
+      points.push([previousTime, null]);
     }
+
+    const value = toNumber(row[key]);
+    points.push([time, Number.isFinite(value) ? value : null]);
+    previousTime = time;
   });
   return points;
 }
@@ -282,7 +292,9 @@ function buildHistoryOption(rows) {
         type: 'value',
         name: 'CO₂ (ppm)',
         position: 'right',
-        scale: true,
+        min: CO2_AXIS_MIN,
+        max: CO2_AXIS_MAX,
+        interval: 200,
         nameTextStyle: { color: '#7b8ba3', fontSize: 12 },
         axisLabel: { color: '#7b8ba3', fontSize: 11 },
         splitLine: { show: false },
