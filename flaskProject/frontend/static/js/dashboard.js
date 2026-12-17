@@ -315,6 +315,7 @@ function buildHistoryOption(rows) {
         textStyle: { color: '#7b8ba3', fontSize: 10 },
       },
     ],
+    // 始终显示数据点：缩放后窗口内可能只剩一个点，若隐藏 symbol，整条线会看起来消失
     series: [
       {
         name: '温度 (°C)',
@@ -322,7 +323,7 @@ function buildHistoryOption(rows) {
         yAxisIndex: 0,
         data: temperatureData,
         smooth: 0.2,
-        showSymbol: temperatureData.length <= 1,
+        showSymbol: true,
         symbol: 'circle',
         symbolSize: 6,
         lineStyle: { width: 2 },
@@ -333,7 +334,7 @@ function buildHistoryOption(rows) {
         yAxisIndex: 0,
         data: humidityData,
         smooth: 0.2,
-        showSymbol: humidityData.length <= 1,
+        showSymbol: true,
         symbol: 'circle',
         symbolSize: 6,
         lineStyle: { width: 2 },
@@ -344,7 +345,7 @@ function buildHistoryOption(rows) {
         yAxisIndex: 1,
         data: co2Data,
         smooth: 0.2,
-        showSymbol: co2Data.length <= 1,
+        showSymbol: true,
         symbol: 'circle',
         symbolSize: 6,
         lineStyle: { width: 2 },
@@ -355,7 +356,7 @@ function buildHistoryOption(rows) {
         yAxisIndex: 2,
         step: 'end',
         data: smokeData,
-        showSymbol: smokeData.length <= 1,
+        showSymbol: true,
         symbol: 'circle',
         symbolSize: 7,
         lineStyle: { width: 2 },
