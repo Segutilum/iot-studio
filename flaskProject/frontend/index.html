@@ -13,7 +13,7 @@
       <div class="title-block">
         <p class="eyebrow">IOT MONITOR</p>
         <h1>传感器实时监控看板</h1>
-        <p class="subtitle">MQTT 数据入库 · 温度与湿度实时趋势</p>
+        <p class="subtitle">MQTT 数据入库 · 温度 / 湿度 / CO₂ / 烟感实时监测</p>
       </div>
       <div class="meta">
         <span id="status" class="status" aria-live="polite">加载中…</span>
@@ -41,11 +41,11 @@
         </article>
       </section>
 
-      <section class="toolbar" aria-label="设备筛选与刷新">
+      <section class="toolbar" aria-label="图表设备选择与刷新">
         <div class="filter-group">
-          <label for="device-filter">设备筛选</label>
-          <select id="device-filter">
-            <option value="">全部设备</option>
+          <label for="device-filter">图表设备</label>
+          <select id="device-filter" disabled>
+            <option value="">加载中…</option>
           </select>
         </div>
         <div class="toolbar-actions">
@@ -62,23 +62,15 @@
         <article class="chart-panel">
           <header class="chart-head">
             <div>
-              <h2>温度趋势</h2>
-              <p>单位：°C</p>
+              <h2>历史监测趋势</h2>
+              <p>温度 / 湿度 / CO₂ / 烟感 / 报警事件</p>
             </div>
-            <span class="chart-tag">最近 30 条 / 设备</span>
-          </header>
-          <div id="temp-chart" class="chart" role="img" aria-label="温度历史趋势图"></div>
-        </article>
-
-        <article class="chart-panel">
-          <header class="chart-head">
-            <div>
-              <h2>湿度趋势</h2>
-              <p>单位：%</p>
+            <div class="chart-actions">
+              <span class="chart-tag" id="chart-device-label">当前设备：--</span>
+              <button id="reset-zoom" class="btn btn-ghost" type="button">重置缩放</button>
             </div>
-            <span class="chart-tag">最近 30 条 / 设备</span>
           </header>
-          <div id="humidity-chart" class="chart" role="img" aria-label="湿度历史趋势图"></div>
+          <div id="history-chart" class="chart" role="img" aria-label="温度、湿度、CO₂、烟感和报警事件历史趋势图"></div>
         </article>
       </section>
     </main>

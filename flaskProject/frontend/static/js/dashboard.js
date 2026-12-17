@@ -2,30 +2,20 @@ const POLL_INTERVAL = 2000;
 const HISTORY_LIMIT = 30;
 const API_BASE = '';  // 同源访问：页面由 Flask 托管，API 走 /api/*
 
-const DEVICE_COLORS = [
-  '#2563eb',
-  '#0f9f8f',
-  '#d97706',
-  '#7c3aed',
-  '#db2777',
-  '#0284c7',
-  '#65a30d',
-  '#dc2626',
-];
-
 const statusEl = document.getElementById('status');
 const lastUpdateEl = document.getElementById('last-update');
 const cardsEl = document.getElementById('device-cards');
 const deviceFilterEl = document.getElementById('device-filter');
 const refreshButtonEl = document.getElementById('refresh-button');
+const resetZoomEl = document.getElementById('reset-zoom');
+const chartDeviceLabelEl = document.getElementById('chart-device-label');
 const statDeviceCountEl = document.getElementById('stat-device-count');
 const statAvgTempEl = document.getElementById('stat-avg-temp');
 const statAvgHumidityEl = document.getElementById('stat-avg-humidity');
 const statHistoryCountEl = document.getElementById('stat-history-count');
 
 const chartsAvailable = typeof echarts !== 'undefined';
-let tempChart = null;
-let humidityChart = null;
+let historyChart = null;
 
 let latestData = [];
 let historyData = [];
@@ -34,19 +24,13 @@ let resetZoomOnNextRender = false;
 let isRefreshing = false;
 
 if (chartsAvailable) {
-  tempChart = echarts.init(document.getElementById('temp-chart'));
-  humidityChart = echarts.init(document.getElementById('humidity-chart'));
-  tempChart.group = 'iot-trend';
-  humidityChart.group = 'iot-trend';
-  echarts.connect('iot-trend');
+  historyChart = echarts.init(document.getElementById('history-chart'));
 } else {
-  showChartUnavailable('temp-chart');
-  showChartUnavailable('humidity-chart');
+  showChartUnavailable('history-chart');
 }
 
 window.addEventListener('resize', () => {
-  if (tempChart) tempChart.resize();
-  if (humidityChart) humidityChart.resize();
+  if (historyChart) historyChart.resize();
 });
 
 function escapeHtml(value) {
@@ -82,22 +66,21 @@ function showChartUnavailable(containerId) {
   }
 }
 
-function setStatus(kind, text) {
-  statusEl.textContent = text;
-  statusEl.className = kind === 'ok' ? 'status ok' : 'status error';
-}
-
-function showEmptyCharts(text) {
-  const option = {
+function showEmptyChart(text) {
+  if (!historyChart) return;
+  historyChart.setOption({
     title: {
       text,
       left: 'center',
       top: 'middle',
       textStyle: { color: '#8a99ad', fontSize: 14, fontWeight: 'normal' },
     },
-  };
-  if (tempChart) tempChart.setOption(option, true);
-  if (humidityChart) humidityChart.setOption(option, true);
+  }, true);
+}
+
+function setStatus(kind, text) {
+  statusEl.textContent = text;
+  statusEl.className = kind === 'ok' ? 'status ok' : 'status error';
 }
 
 function averageByKey(rows, key) {
@@ -105,6 +88,14 @@ function averageByKey(rows, key) {
   if (!values.length) return '--';
   const sum = values.reduce((total, value) => total + value, 0);
   return formatValue(sum / values.length, 1);
+}
+
+function binaryStatus(value, dangerText) {
+  if (value === null || value === undefined || value === '') return '--';
+  const number = Number(value);
+  if (number === 0) return '正常';
+  if (number === 1) return dangerText;
+  return '--';
 }
 
 function renderStats(latest, history) {
@@ -120,46 +111,78 @@ function renderCards(latest) {
     return;
   }
 
-  cardsEl.innerHTML = latest.map((row) => `
-    <div class="device-card" data-device-id="${escapeHtml(row.device_id)}">
-      <div class="card-header">
-        <span class="device-dot" aria-hidden="true"></span>
-        <h2>${escapeHtml(row.device_id)}</h2>
-      </div>
-      <div class="metrics">
-        <div class="metric-group">
-          <span class="metric-label">温度</span>
-          <div class="metric">${formatValue(row.temperature, 1)}<small>°C</small></div>
+  cardsEl.innerHTML = latest.map((row) => {
+    const smokeDanger = Number(row.smoke) === 1;
+    const alarmDanger = Number(row.alarm) === 1;
+    const active = String(row.device_id) === selectedDevice;
+    const classes = ['device-card'];
+    if (active) classes.push('active');
+    if (smokeDanger || alarmDanger) classes.push('alert');
+
+    const smokeClass = smokeDanger ? 'danger' : (Number(row.smoke) === 0 ? 'normal' : '');
+    const alarmClass = alarmDanger ? 'danger' : (Number(row.alarm) === 0 ? 'normal' : '');
+
+    return `
+      <div class="${classes.join(' ')}" data-device-id="${escapeHtml(row.device_id)}">
+        <div class="card-header">
+          <span class="device-dot" aria-hidden="true"></span>
+          <h2>${escapeHtml(row.device_id)}</h2>
+          ${active ? '<span class="card-badge">当前图表</span>' : ''}
         </div>
-        <div class="metric-group">
-          <span class="metric-label">湿度</span>
-          <div class="metric">${formatValue(row.humidity, 1)}<small>%</small></div>
+        <div class="metrics">
+          <div class="metric-group">
+            <span class="metric-label">温度</span>
+            <div class="metric">${formatValue(row.temperature, 1)}<small>°C</small></div>
+          </div>
+          <div class="metric-group">
+            <span class="metric-label">湿度</span>
+            <div class="metric">${formatValue(row.humidity, 1)}<small>%</small></div>
+          </div>
         </div>
+        <div class="secondary-metrics">
+          <div class="secondary-item">
+            <span class="secondary-label">CO₂</span>
+            <strong class="secondary-value">${formatValue(row.co2, 0)}<small>ppm</small></strong>
+          </div>
+          <div class="secondary-item">
+            <span class="secondary-label">烟感</span>
+            <strong class="status-value ${smokeClass}">${binaryStatus(row.smoke, '烟雾')}</strong>
+          </div>
+          <div class="secondary-item">
+            <span class="secondary-label">报警</span>
+            <strong class="status-value ${alarmClass}">${binaryStatus(row.alarm, '告警')}</strong>
+          </div>
+        </div>
+        <div class="time">最近采集：${escapeHtml(row.created_at || '--')}</div>
       </div>
-      <div class="time">最近采集：${escapeHtml(row.created_at || '--')}</div>
-    </div>
-  `).join('');
+    `;
+  }).join('');
 }
 
 function collectDevices() {
   const devices = new Set();
   latestData.forEach((row) => {
-    if (row.device_id) devices.add(row.device_id);
+    if (row.device_id !== null && row.device_id !== undefined) devices.add(String(row.device_id));
   });
   historyData.forEach((row) => {
-    if (row.device_id) devices.add(row.device_id);
+    if (row.device_id !== null && row.device_id !== undefined) devices.add(String(row.device_id));
   });
-  return [...devices].sort((a, b) => String(a).localeCompare(String(b), 'zh-CN'));
+  return [...devices].sort((a, b) => a.localeCompare(b, 'zh-CN'));
 }
 
 function updateDeviceOptions(devices) {
   const previous = selectedDevice;
   deviceFilterEl.innerHTML = '';
 
-  const allOption = document.createElement('option');
-  allOption.value = '';
-  allOption.textContent = '全部设备';
-  deviceFilterEl.appendChild(allOption);
+  if (!devices.length) {
+    const option = document.createElement('option');
+    option.value = '';
+    option.textContent = '暂无设备';
+    deviceFilterEl.appendChild(option);
+    deviceFilterEl.disabled = true;
+    selectedDevice = '';
+    return;
+  }
 
   devices.forEach((deviceId) => {
     const option = document.createElement('option');
@@ -168,24 +191,25 @@ function updateDeviceOptions(devices) {
     deviceFilterEl.appendChild(option);
   });
 
-  selectedDevice = previous && devices.includes(previous) ? previous : '';
+  deviceFilterEl.disabled = false;
+  selectedDevice = previous && devices.includes(previous) ? previous : devices[0];
   deviceFilterEl.value = selectedDevice;
 }
 
-function groupHistory(history) {
-  const groups = {};
-  history.forEach((row) => {
-    if (!row.device_id) return;
-    if (!groups[row.device_id]) groups[row.device_id] = [];
-    groups[row.device_id].push(row);
+function seriesData(rows, key) {
+  const points = [];
+  rows.forEach((row) => {
+    const time = parseTime(row.created_at);
+    const value = toNumber(row[key]);
+    if (Number.isFinite(time) && Number.isFinite(value)) {
+      points.push([time, value]);
+    }
   });
-  return groups;
+  return points;
 }
 
-function buildOption(groups, valueKey, unit, colorMap) {
-  const devices = Object.keys(groups).sort((a, b) => a.localeCompare(b, 'zh-CN'));
-
-  if (!devices.length) {
+function buildHistoryOption(rows) {
+  if (!rows.length) {
     return {
       title: {
         text: '暂无历史数据',
@@ -196,15 +220,30 @@ function buildOption(groups, valueKey, unit, colorMap) {
     };
   }
 
+  const narrow = window.innerWidth <= 720;
+  const alarmPoints = [];
+  rows.forEach((row) => {
+    if (Number(row.alarm) === 1) {
+      const time = parseTime(row.created_at);
+      const temperature = toNumber(row.temperature);
+      if (Number.isFinite(time) && Number.isFinite(temperature)) {
+        alarmPoints.push([time, temperature]);
+      }
+    }
+  });
+
+  const smokeData = seriesData(rows, 'smoke');
+  const temperatureData = seriesData(rows, 'temperature');
+  const humidityData = seriesData(rows, 'humidity');
+  const co2Data = seriesData(rows, 'co2');
+
   return {
-    animationDuration: 300,
-    animationDurationUpdate: 300,
+    animation: false,
+    color: ['#f97316', '#2563eb', '#7c3aed', '#a16207', '#dc2626'],
     tooltip: {
       trigger: 'axis',
       axisPointer: { type: 'cross' },
-      valueFormatter: (value) => (
-        value === null || value === undefined ? '--' : `${formatValue(value, 1)} ${unit}`
-      ),
+      confine: true,
     },
     legend: {
       type: 'scroll',
@@ -212,60 +251,134 @@ function buildOption(groups, valueKey, unit, colorMap) {
       left: 4,
       right: 4,
       itemWidth: 18,
-      itemHeight: 8,
+      itemHeight: 10,
       textStyle: { color: '#53657d', fontSize: 12 },
     },
-    grid: { left: 54, right: 24, top: 44, bottom: 68 },
+    grid: {
+      left: 64,
+      right: narrow ? 96 : 140,
+      top: 58,
+      bottom: 84,
+    },
     xAxis: {
       type: 'time',
+      name: '时间',
       boundaryGap: false,
       axisLine: { lineStyle: { color: '#d8e2ef' } },
-      axisTick: { show: false },
       axisLabel: { color: '#7b8ba3', fontSize: 11, hideOverlap: true },
       splitLine: { show: false },
     },
-    yAxis: {
-      type: 'value',
-      scale: true,
-      name: unit,
-      nameTextStyle: { color: '#7b8ba3', fontSize: 12, padding: [0, 0, 4, 0] },
-      axisLabel: { color: '#7b8ba3', fontSize: 11 },
-      splitLine: { lineStyle: { type: 'dashed', color: '#edf2f8' } },
-    },
+    yAxis: [
+      {
+        type: 'value',
+        name: '温度 / 湿度',
+        position: 'left',
+        scale: true,
+        nameTextStyle: { color: '#7b8ba3', fontSize: 12 },
+        axisLabel: { color: '#7b8ba3', fontSize: 11 },
+        splitLine: { lineStyle: { color: '#edf2f8', type: 'dashed' } },
+      },
+      {
+        type: 'value',
+        name: 'CO₂ (ppm)',
+        position: 'right',
+        scale: true,
+        nameTextStyle: { color: '#7b8ba3', fontSize: 12 },
+        axisLabel: { color: '#7b8ba3', fontSize: 11 },
+        splitLine: { show: false },
+      },
+      {
+        type: 'value',
+        name: '烟感',
+        position: 'right',
+        offset: narrow ? 46 : 64,
+        min: 0,
+        max: 1,
+        interval: 1,
+        nameTextStyle: { color: '#7b8ba3', fontSize: 12 },
+        axisLabel: { color: '#7b8ba3', fontSize: 11 },
+        splitLine: { show: false },
+      },
+    ],
     dataZoom: [
-      { type: 'inside', start: 0, end: 100 },
+      { type: 'inside', xAxisIndex: 0, start: 0, end: 100 },
       {
         type: 'slider',
+        xAxisIndex: 0,
+        start: 0,
+        end: 100,
         height: 18,
-        bottom: 16,
-        borderColor: 'transparent',
-        backgroundColor: '#f5f8fc',
+        bottom: 26,
+        borderColor: '#cbd5e1',
         fillerColor: 'rgba(37, 99, 235, 0.12)',
         handleStyle: { color: '#2563eb' },
         textStyle: { color: '#7b8ba3', fontSize: 10 },
       },
     ],
-    series: devices.map((deviceId) => {
-      const points = groups[deviceId]
-        .map((row) => [parseTime(row.created_at), toNumber(row[valueKey])])
-        .filter(([time, value]) => Number.isFinite(time) && Number.isFinite(value))
-        .sort((a, b) => a[0] - b[0]);
-      const color = colorMap.get(deviceId) || '#2563eb';
-
-      return {
-        name: deviceId,
+    series: [
+      {
+        name: '温度 (°C)',
         type: 'line',
+        yAxisIndex: 0,
+        data: temperatureData,
         smooth: 0.2,
-        showSymbol: points.length <= 1,
+        showSymbol: temperatureData.length <= 1,
         symbol: 'circle',
         symbolSize: 6,
-        connectNulls: false,
-        lineStyle: { width: 2.2, color },
-        itemStyle: { color },
-        emphasis: { focus: 'series' },
-        data: points,
-      };
-    }),
+        lineStyle: { width: 2 },
+      },
+      {
+        name: '湿度 (%)',
+        type: 'line',
+        yAxisIndex: 0,
+        data: humidityData,
+        smooth: 0.2,
+        showSymbol: humidityData.length <= 1,
+        symbol: 'circle',
+        symbolSize: 6,
+        lineStyle: { width: 2 },
+      },
+      {
+        name: 'CO₂ (ppm)',
+        type: 'line',
+        yAxisIndex: 1,
+        data: co2Data,
+        smooth: 0.2,
+        showSymbol: co2Data.length <= 1,
+        symbol: 'circle',
+        symbolSize: 6,
+        lineStyle: { width: 2 },
+      },
+      {
+        name: '烟感',
+        type: 'line',
+        yAxisIndex: 2,
+        step: 'end',
+        data: smokeData,
+        showSymbol: smokeData.length <= 1,
+        symbol: 'circle',
+        symbolSize: 7,
+        lineStyle: { width: 2 },
+      },
+      {
+        name: '报警事件',
+        type: 'scatter',
+        yAxisIndex: 0,
+        data: alarmPoints,
+        symbol: 'triangle',
+        symbolSize: 13,
+        z: 10,
+        itemStyle: { color: '#dc2626' },
+        label: {
+          show: alarmPoints.length > 0 && alarmPoints.length <= 8,
+          position: 'top',
+          formatter: '报警',
+          color: '#dc2626',
+          fontSize: 10,
+        },
+        labelLayout: { hideOverlap: true },
+      },
+    ],
   };
 }
 
@@ -288,34 +401,22 @@ function updateChart(chart, option, preserveZoom) {
   chart.setOption(option, true);
 }
 
-function renderCharts(history, devices) {
-  if (!tempChart || !humidityChart) return;
-
-  const colorMap = new Map(
-    devices.map((deviceId, index) => [deviceId, DEVICE_COLORS[index % DEVICE_COLORS.length]]),
-  );
-  const groups = groupHistory(history);
-  const preserveZoom = !resetZoomOnNextRender;
-
-  updateChart(tempChart, buildOption(groups, 'temperature', '°C', colorMap), preserveZoom);
-  updateChart(humidityChart, buildOption(groups, 'humidity', '%', colorMap), preserveZoom);
-  resetZoomOnNextRender = false;
-}
-
 function renderDashboard() {
   const devices = collectDevices();
   updateDeviceOptions(devices);
 
-  const latest = selectedDevice
-    ? latestData.filter((row) => row.device_id === selectedDevice)
-    : latestData;
-  const history = selectedDevice
-    ? historyData.filter((row) => row.device_id === selectedDevice)
-    : historyData;
+  renderStats(latestData, historyData);
+  renderCards(latestData);
 
-  renderStats(latest, history);
-  renderCards(latest);
-  renderCharts(history, devices);
+  const chartRows = selectedDevice
+    ? historyData.filter((row) => String(row.device_id) === selectedDevice)
+    : [];
+  chartDeviceLabelEl.textContent = `当前设备：${selectedDevice || '--'} · 最近 ${HISTORY_LIMIT} 条`;
+
+  if (historyChart) {
+    updateChart(historyChart, buildHistoryOption(chartRows), !resetZoomOnNextRender);
+    resetZoomOnNextRender = false;
+  }
 }
 
 async function fetchJson(url) {
@@ -345,7 +446,7 @@ async function refresh() {
     setStatus('error', '刷新失败，重试中…');
     if (!latestData.length && !historyData.length) {
       cardsEl.innerHTML = '<p class="empty">暂时无法获取数据，重试中…</p>';
-      showEmptyCharts('数据加载失败，正在重试…');
+      showEmptyChart('数据加载失败，正在重试…');
     }
     console.error('刷新失败:', err);
   } finally {
@@ -354,13 +455,34 @@ async function refresh() {
   }
 }
 
+function resetZoom() {
+  if (!historyChart) return;
+  historyChart.setOption({
+    dataZoom: [
+      { start: 0, end: 100 },
+      { start: 0, end: 100 },
+    ],
+  });
+}
+
 deviceFilterEl.addEventListener('change', () => {
   selectedDevice = deviceFilterEl.value;
   resetZoomOnNextRender = true;
   renderDashboard();
 });
 
+cardsEl.addEventListener('click', (event) => {
+  const card = event.target.closest ? event.target.closest('.device-card') : null;
+  if (!card) return;
+  const deviceId = card.dataset.deviceId;
+  if (!deviceId || deviceId === selectedDevice) return;
+  selectedDevice = deviceId;
+  resetZoomOnNextRender = true;
+  renderDashboard();
+});
+
 refreshButtonEl.addEventListener('click', refresh);
+resetZoomEl.addEventListener('click', resetZoom);
 
 refresh();
 setInterval(refresh, POLL_INTERVAL);

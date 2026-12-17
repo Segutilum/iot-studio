@@ -10,10 +10,10 @@
 
 - 顶部显示接口状态和最后更新时间，每 2 秒自动刷新；
 - 数据概览展示接入设备数、平均温度、平均湿度和当前历史数据点数量；
-- 每台设备一张最新数据卡片，并可按设备筛选；
-- 温度/湿度各一张 ECharts 折线图，每个设备一条线；
-- 趋势图支持鼠标滚轮、底部滑块缩放，两张图联动；自动刷新时保留当前缩放范围；
-- ECharts CDN 加载失败时在图表区显示提示，卡片和筛选仍可正常使用。
+- 每台设备一张最新数据卡片，展示温度、湿度、CO₂、烟感、报警状态，并可点击卡片切换图表设备；
+- 温度、湿度、CO₂、烟感合并为一张 ECharts 折线图，报警事件用红色三角标记；图表只显示当前筛选设备，概览和卡片仍汇总全部设备；
+- 图表支持鼠标滚轮、底部滑块缩放和重置缩放；自动刷新时保留当前缩放范围；
+- ECharts CDN 加载失败时图表区显示提示，卡片和图表设备筛选仍可正常使用。
 
 ## 运行与访问
 
@@ -28,12 +28,12 @@
 3. **API 地址**：使用同源相对路径 `/api/...`，保持 `dashboard.js` 中 `API_BASE = ''`，不要硬编码 `http://127.0.0.1:5000`。
 4. **接口契约**：见 `backend/README.md`。字段、时间格式、错误处理不要单方面修改；需要新字段或新接口时先和后端沟通并同步文档。
 5. **DOM 契约**：`dashboard.js` 依赖以下 id/class，改名需与 JS 负责人同步：
-   - id：`#status`、`#last-update`、`#device-cards`、`#temp-chart`、`#humidity-chart`、`#device-filter`、`#refresh-button`、`#stat-device-count`、`#stat-avg-temp`、`#stat-avg-humidity`、`#stat-history-count`
-   - class/结构：`.device-card[data-device-id]`、`.metric`、`.time`、`.empty`
+   - id：`#status`、`#last-update`、`#device-cards`、`#history-chart`、`#chart-device-label`、`#device-filter`、`#refresh-button`、`#reset-zoom`、`#stat-device-count`、`#stat-avg-temp`、`#stat-avg-humidity`、`#stat-history-count`
+   - class/结构：`.device-card[data-device-id]`、`.metric`、`.time`、`.empty`、`.device-card.active`、`.device-card.alert`
 6. **安全**：把后端数据拼进 `innerHTML` 前先用 `escapeHtml()` 转义。
 7. **ECharts**：`<script>` 必须放在 `dashboard.js` 之前；ECharts CDN 加载失败时页面会在图表区提示，卡片和筛选仍正常渲染。
 8. **技术约束**：保持原生 HTML/CSS/JS + ECharts，不引入前端框架、npm 或构建步骤。
-9. **数据字段**：当前页面只使用后端已有的 `device_id`、`temperature`、`humidity`、`created_at`；增加 CO₂、烟感、报警等指标前，必须先与后端、MQTT 负责人对齐表结构、消息格式和接口，并同步更新文档。
+9. **数据字段**：当前页面使用 `device_id`、`temperature`、`humidity`、`co2`、`smoke`、`alarm`、`created_at`；接口路径仍为 `/api/sensor/latest` 和 `/api/sensor/history`。再增加指标时，必须先与后端、MQTT 负责人对齐表结构、消息格式和接口，并同步更新文档。
 
 ## 协作
 
