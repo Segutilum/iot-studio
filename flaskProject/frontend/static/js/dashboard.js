@@ -3,7 +3,6 @@ const HISTORY_LIMIT = 30;
 const API_BASE = '';  // 同源访问：页面由 Flask 托管，API 走 /api/*
 const CO2_AXIS_MIN = 0;
 const CO2_AXIS_MAX = 1000;
-const MAX_GAP_MS = 5 * 60 * 1000;
 
 const statusEl = document.getElementById('status');
 const lastUpdateEl = document.getElementById('last-update');
@@ -55,11 +54,6 @@ function toNumber(value) {
 function formatValue(value, digits = 1) {
   const number = toNumber(value);
   return Number.isFinite(number) ? number.toFixed(digits) : '--';
-}
-
-function parseTime(text) {
-  if (typeof text !== 'string') return NaN;
-  return new Date(text.replace(' ', 'T')).getTime();
 }
 
 function showChartUnavailable(containerId) {
@@ -200,22 +194,10 @@ function updateDeviceOptions(devices) {
 }
 
 function seriesData(rows, key) {
-  const points = [];
-  let previousTime = null;
-  rows.forEach((row) => {
-    const time = parseTime(row.created_at);
-    if (!Number.isFinite(time)) return;
-
-    // 数据中断超过 5 分钟时插入空值，让折线断开，避免跨过长时间空档连成一条长线。
-    if (previousTime !== null && time - previousTime > MAX_GAP_MS) {
-      points.push([previousTime, null]);
-    }
-
+  return rows.map((row) => {
     const value = toNumber(row[key]);
-    points.push([time, Number.isFinite(value) ? value : null]);
-    previousTime = time;
+    return Number.isFinite(value) ? value : null;
   });
-  return points;
 }
 
 function buildHistoryOption(rows) {
@@ -232,12 +214,11 @@ function buildHistoryOption(rows) {
 
   const narrow = window.innerWidth <= 720;
   const alarmPoints = [];
-  rows.forEach((row) => {
+  rows.forEach((row, index) => {
     if (Number(row.alarm) === 1) {
-      const time = parseTime(row.created_at);
       const temperature = toNumber(row.temperature);
-      if (Number.isFinite(time) && Number.isFinite(temperature)) {
-        alarmPoints.push([time, temperature]);
+      if (Number.isFinite(temperature)) {
+        alarmPoints.push([index, temperature]);
       }
     }
   });
@@ -271,11 +252,20 @@ function buildHistoryOption(rows) {
       bottom: 84,
     },
     xAxis: {
-      type: 'time',
+      type: 'category',
       name: '时间',
       boundaryGap: false,
+      data: rows.map((row) => row.created_at || ''),
       axisLine: { lineStyle: { color: '#d8e2ef' } },
-      axisLabel: { color: '#7b8ba3', fontSize: 11, hideOverlap: true },
+      axisLabel: {
+        color: '#7b8ba3',
+        fontSize: 11,
+        hideOverlap: true,
+        formatter: (value) => {
+          const text = String(value ?? '');
+          return text.length >= 19 ? text.slice(11, 19) : text;
+        },
+      },
       splitLine: { show: false },
     },
     yAxis: [
@@ -405,7 +395,7 @@ function updateChart(chart, option, preserveZoom) {
         const old = previous.dataZoom[index];
         if (!old) return item;
 
-        // 已缩放时保留绝对时间范围，避免新数据改变数据范围后缩放窗口跟着漂移。
+        // 已缩放时保留当前可见窗口，避免刷新后缩放位置变化。
         const isZoomed = Number.isFinite(old.start) && Number.isFinite(old.end)
           && (old.start > 0.01 || old.end < 99.99);
         if (isZoomed && Number.isFinite(old.startValue) && Number.isFinite(old.endValue)) {
