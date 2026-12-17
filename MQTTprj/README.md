@@ -7,10 +7,20 @@
 主题由 `config.py` 中的 `MQTT_TOPIC` 配置，payload 为 JSON 对象：
 
 ```json
-{"device_id": "dev001", "temperature": 25.6, "humidity": 60}
+{"device_id": "dev1", "temperature": 27.2, "humidity": 56.4, "co2": 640, "smoke": 0, "alarm": 0}
 ```
 
-`device_id`、`temperature`、`humidity` 三个字段缺一不可，否则会跳过入库。
+`device_id`、`temperature`、`humidity`、`co2`、`smoke`、`alarm` 六个字段缺一不可，否则会打印原因并跳过入库。
+
+字段校验规则：
+
+- `device_id` 为非空字符串，最长 64 个字符；
+- `temperature` 为有限数字，范围 `[-100, 200]`；
+- `humidity` 为有限数字，范围 `[0, 100]`；
+- `co2` 为整数，范围 `[0, 100000]`；
+- `smoke` 和 `alarm` 只能是 0（正常）或 1（烟雾/报警）。
+
+`alarm` 由消息发送端按自己的规则计算（例如温度超过阈值或 `smoke = 1` 时置 1），订阅端只校验 0/1 并入库。
 
 ## 本地运行
 
@@ -26,10 +36,16 @@
    cp config.example.py config.py
    ```
 
-3. 初始化数据库（只需执行一次，脚本在 flaskProject 里）：
+3. 初始化数据库（新环境执行一次；脚本在 flaskProject/backend 里）：
 
    ```bash
-   mysql -u root -p < ../flaskProject/schema.sql
+   mysql -u root -p < ../flaskProject/backend/schema.sql
+   ```
+
+   已有 `my_db.mqtt_data` 表时，改为执行迁移脚本，为表增加 CO₂、烟感、报警字段：
+
+   ```bash
+   mysql -u root -p < ../flaskProject/backend/migrations/20261217_add_co2_smoke_alarm.sql
    ```
 
 4. 启动：
