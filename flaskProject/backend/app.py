@@ -60,7 +60,8 @@ def query_db(sql, params=None):
 @app.route('/api/sensor/latest')
 def get_latest():
     sql = """
-        SELECT t.id, t.device_id, t.temperature, t.humidity, t.created_at
+        SELECT t.id, t.device_id, t.temperature, t.humidity,
+               t.co2, t.smoke, t.alarm, t.created_at
         FROM mqtt_data t
         JOIN (
             SELECT device_id, MAX(id) AS max_id
@@ -88,9 +89,9 @@ def get_history():
         limit = 200
 
     sql = """
-        SELECT id, device_id, temperature, humidity, created_at
+        SELECT id, device_id, temperature, humidity, co2, smoke, alarm, created_at
         FROM (
-            SELECT id, device_id, temperature, humidity, created_at,
+            SELECT id, device_id, temperature, humidity, co2, smoke, alarm, created_at,
                    ROW_NUMBER() OVER (PARTITION BY device_id ORDER BY id DESC) AS rn
             FROM mqtt_data
         ) t
