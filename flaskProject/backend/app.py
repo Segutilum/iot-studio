@@ -7,6 +7,7 @@ from flask import Flask, jsonify, request, send_from_directory
 
 from config import DB_CONFIG
 from auth import install_auth
+from simulation import install_simulation
 
 FRONTEND_DIR = Path(__file__).resolve().parent.parent / 'frontend'
 
@@ -56,6 +57,7 @@ def query_db(sql, params=None):
 
 
 install_auth(app, get_db_conn, FRONTEND_DIR)
+install_simulation(app)
 
 
 

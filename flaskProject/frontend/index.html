@@ -56,6 +56,14 @@
         </div>
       </section>
 
+      <section class="toolbar simulation-toolbar" aria-label="仿真数据测试">
+        <div class="toolbar-actions">
+          <button id="simulation-toggle" class="btn" type="button" disabled>开启仿真</button>
+          <button id="simulation-abnormal" class="btn btn-ghost btn-warning" type="button" disabled aria-pressed="false">异常数据</button>
+        </div>
+        <span id="simulation-status" class="refresh-hint" role="status" aria-live="polite">正在读取仿真状态…</span>
+      </section>
+
       <section id="device-cards" class="device-cards">
         <p class="empty">加载中…</p>
       </section>
@@ -81,5 +89,6 @@
   <script src="https://cdn.jsdelivr.net/npm/echarts@5/dist/echarts.min.js"></script>
   <script src="static/js/api.js"></script>
   <script src="static/js/dashboard.js"></script>
+  <script src="static/js/simulation.js"></script>
 </body>
 </html>

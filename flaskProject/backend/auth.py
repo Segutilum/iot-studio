@@ -30,9 +30,9 @@ def install_auth(app, get_db_conn, frontend_dir):
     def protect_dashboard():
         if request.path in ('/', '/index.html') and not session.get('user_id'):
             return redirect('/login.html')
-        if request.path.startswith('/api/sensor/') and not session.get('user_id'):
+        if (request.path.startswith('/api/sensor/') or request.path == '/api/simulation') and not session.get('user_id'):
             return jsonify(error='请先登录'), 401
-        if request.path in ('/api/register', '/api/login', '/api/logout') and request.method == 'POST':
+        if request.path in ('/api/register', '/api/login', '/api/logout', '/api/simulation') and request.method == 'POST':
             token = request.headers.get('X-CSRF-Token', '')
             expected = session.get('csrf', '')
             if not expected or not secrets.compare_digest(token.encode(), expected.encode()):

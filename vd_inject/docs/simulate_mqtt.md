@@ -20,6 +20,8 @@ data/
 
 ## 快速开始
 
+也可在登录后的 Web 看板点击“开启仿真”或“异常数据”，无需单独运行本脚本。网页复用 `SensorSimulator.next_demo_sample()` 与 MQTT 客户端：正常模式随机变化，异常模式立即触发高温及烟雾；原命令行 `next_sample()` 的自然异常状态机不变。网页任务使用独立设备 `web-sim-001`，在 Flask 服务进程内运行，操作和配置见 `flaskProject/backend/README.md`。EMQX 和 MQTTprj 接收入库程序仍需先启动。
+
 要求 Python 3.10+（已在 Python 3.12 验证），安装依赖：
 
 ```powershell

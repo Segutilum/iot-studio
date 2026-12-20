@@ -274,6 +274,22 @@ select:focus {
   box-shadow: none;
 }
 
+.btn-warning {
+  color: var(--danger);
+  border-color: #efbcbc;
+}
+
+.btn-warning:hover,
+.btn-warning[aria-pressed="true"] {
+  color: var(--danger);
+  border-color: #dc8e8e;
+  background: var(--danger-soft);
+}
+
+.simulation-error {
+  color: var(--danger);
+}
+
 .device-cards {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));

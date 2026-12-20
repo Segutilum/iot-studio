@@ -24,6 +24,12 @@ let historyData = [];
 let selectedDevice = '';
 let resetZoomOnNextRender = false;
 let isRefreshing = false;
+let simulationDevice = '';
+
+window.addEventListener('simulation-device', (event) => {
+  simulationDevice = event.detail;
+  resetZoomOnNextRender = true;
+});
 
 if (chartsAvailable) {
   historyChart = echarts.init(document.getElementById('history-chart'));
@@ -192,7 +198,8 @@ function updateDeviceOptions(devices) {
   });
 
   deviceFilterEl.disabled = false;
-  selectedDevice = previous && devices.includes(previous) ? previous : devices[0];
+  selectedDevice = simulationDevice && devices.includes(simulationDevice)
+    ? simulationDevice : previous && devices.includes(previous) ? previous : devices[0];
   deviceFilterEl.value = selectedDevice;
 }
 
@@ -510,6 +517,7 @@ function resetZoom() {
 }
 
 deviceFilterEl.addEventListener('change', () => {
+  simulationDevice = '';
   selectedDevice = deviceFilterEl.value;
   resetZoomOnNextRender = true;
   renderDashboard();
@@ -520,6 +528,7 @@ cardsEl.addEventListener('click', (event) => {
   if (!card) return;
   const deviceId = card.dataset.deviceId;
   if (!deviceId || deviceId === selectedDevice) return;
+  simulationDevice = '';
   selectedDevice = deviceId;
   resetZoomOnNextRender = true;
   renderDashboard();

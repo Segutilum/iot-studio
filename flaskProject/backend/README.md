@@ -1,5 +1,19 @@
 # 传感器实时监控看板
 
+## 网页仿真按钮
+
+安装更新后的依赖 `pip install -r backend/requirements.txt`，重启 Flask 后，已登录的看板可直接控制 `vd_inject` 的模拟器：
+
+- **开启仿真**：每隔约2秒发送正常随机数据；按钮变为“停止仿真”，再次点击即可停止。
+- **异常数据**：可直接启动异常仿真，或将正在运行的仿真立即切换为高温、烟雾报警（`alarm=1`、`smoke=1`）；按钮变为“恢复正常”，点击后回到正常读数。
+- 网页专用测试设备编号固定为 `web-sim-001`，客户端 ID 自动生成，不覆盖真实设备。开始或切换模式后图表自动选中测试设备。已发出的消息不可撤回，切换后从下一次发送开始使用新模式。
+- 模拟数据仍走 **网页控制 → vd_inject 模型 → EMQX → MQTTprj → MySQL → 看板查询**，后端仿真模块不直接写入数据库。必须先启动 EMQX、MySQL 和 `MQTTprj/mqtt_sub_mysql.py`；“已发布”只表示发送到 MQTT，不代表已入库。
+- 连接、主题、阈值等沿用 `vd_inject/config.py` 和环境变量。未单独设置的 MQTT 地址、端口、主题、用户名和密码回退到 `MQTTprj/config.py`。不要把包含密码的 `config.py` 提交到仓库。发送周期可通过 `SIM_INTERVAL` 配置（网页最小1秒）；网页模式一直运行到停止或后端退出，不使用脚本的 `SIM_COUNT`。
+- 调用的是仓库内固定脚本的模型与 MQTT 客户端，没有开放运行任意脚本的能力。网页模式强制正常/异常；原命令行的随机异常、恢复和冷却逻辑保持原样。
+- `GET /api/simulation` 查询状态；`POST /api/simulation` 接受 `{"mode":"normal"}`、`{"mode":"abnormal"}`、`{"mode":"stop"}`，均需登录，POST 同时校验 CSRF。多用户共享一个网页仿真任务，重复点击不重复创建线程。重启后端自动停止任务。当前控制状态在单个 Flask 进程内维护，请使用项目默认单进程启动方式。
+
+验证：`python -m unittest discover -s backend/tests -p test_simulation.py -v`（在 flaskProject 目录）。
+
 Flask + MySQL + ECharts 的传感器数据实时监控看板。
 
 - 每设备卡片显示最新温度、湿度、CO₂、烟感和报警状态
