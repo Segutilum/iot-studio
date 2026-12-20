@@ -59,9 +59,14 @@
       <section class="toolbar simulation-toolbar" aria-label="仿真数据测试">
         <div class="toolbar-actions">
           <button id="simulation-toggle" class="btn" type="button" disabled>开启仿真</button>
-          <button id="simulation-abnormal" class="btn btn-ghost btn-warning" type="button" disabled aria-pressed="false">异常数据</button>
+          <button class="btn btn-ghost btn-warning simulation-fault" data-sensor="temperature" type="button" disabled aria-pressed="false">温度异常</button>
+          <button class="btn btn-ghost btn-warning simulation-fault" data-sensor="humidity" type="button" disabled aria-pressed="false">湿度异常</button>
+          <button class="btn btn-ghost btn-warning simulation-fault" data-sensor="co2" type="button" disabled aria-pressed="false">CO₂异常</button>
+          <button class="btn btn-ghost btn-warning simulation-fault" data-sensor="smoke" type="button" disabled aria-pressed="false">烟雾异常</button>
+          <button id="simulation-reset" class="btn btn-ghost" type="button" disabled>恢复全部</button>
         </div>
         <span id="simulation-status" class="refresh-hint" role="status" aria-live="polite">正在读取仿真状态…</span>
+        <p class="simulation-hint">各异常源可独立开关或叠加；升温会影响相对湿度，撤除异常后逐步恢复，实际读数达到阈值才报警。</p>
       </section>
 
       <section id="device-cards" class="device-cards">

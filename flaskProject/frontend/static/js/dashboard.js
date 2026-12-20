@@ -251,6 +251,7 @@ function buildHistoryOption(rows) {
   const temperatureData = seriesData(rows, 'temperature');
   const humidityData = seriesData(rows, 'humidity');
   const co2Data = seriesData(rows, 'co2');
+  const co2AxisMax = Math.max(CO2_AXIS_MAX, Math.ceil(Math.max(0, ...co2Data.filter(Number.isFinite)) / 500) * 500);
 
   return {
     animation: false,
@@ -307,8 +308,8 @@ function buildHistoryOption(rows) {
         name: 'CO₂ (ppm)',
         position: 'right',
         min: CO2_AXIS_MIN,
-        max: CO2_AXIS_MAX,
-        interval: 200,
+        max: co2AxisMax,
+        interval: co2AxisMax / 5,
         nameTextStyle: { color: '#7b8ba3', fontSize: 12 },
         axisLabel: { color: '#7b8ba3', fontSize: 11 },
         splitLine: { show: false },

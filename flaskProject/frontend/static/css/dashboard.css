@@ -290,6 +290,18 @@ select:focus {
   color: var(--danger);
 }
 
+.simulation-toolbar .toolbar-actions {
+  flex-wrap: wrap;
+}
+
+.simulation-hint {
+  width: 100%;
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 12px;
+  line-height: 1.6;
+}
+
 .device-cards {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));

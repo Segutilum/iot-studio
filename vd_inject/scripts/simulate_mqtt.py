@@ -297,23 +297,60 @@ class SensorSimulator:
         self._recovering = False
         self._cooldown = self.config.cooldown_ticks  # 开头先保持正常，避免一上来就报警
 
-    def next_demo_sample(self, mode: str) -> dict[str, Any]:
-        """网页手动测试：正常数据或立即触发高温、烟雾；保留六字段契约。"""
-        if mode not in ('normal', 'abnormal'):
-            raise ValueError('演示模式无效')
-        sample = self.next_sample()
-        thresholds = self.config.thresholds
-        # 手动正常模式必须保持正常，不受随机事件或低阈值配置影响。
-        sample['temperature'] = min(sample['temperature'], round(thresholds.temp_high - 0.2, 1))
-        sample['humidity'] = min(sample['humidity'], round(thresholds.humidity_high - 0.2, 1))
-        sample['co2'] = min(sample['co2'], thresholds.co2_high - 1)
-        sample['smoke'] = 0
-        sample['alarm'] = 0
+    def next_demo_sample(self, mode: str, anomalies=None) -> dict[str, Any]:
+        """独立异常源 + 有状态环境联动；CLI 的随机异常状态机保持独立。"""
+        allowed = ('temperature', 'humidity', 'co2', 'smoke')
         if mode == 'abnormal':
-            sample['temperature'] = round(min(TEMPERATURE_MAX, thresholds.temp_high + self._rng.uniform(1, 2)), 1)
-            sample['smoke'] = 1
-            sample['alarm'] = 1
-        validate_payload(sample, thresholds)
+            active = {'temperature', 'smoke'}  # 兼容旧版接口
+        elif mode == 'normal':
+            active = set()
+        elif mode == 'custom' and isinstance(anomalies, (list, tuple)):
+            if any(not isinstance(x, str) or x not in allowed for x in anomalies):
+                raise ValueError('异常传感器无效')
+            active = set(anomalies)
+        else:
+            raise ValueError('演示模式无效')
+        t = self.config.thresholds
+        self._tick += 1
+        base_temp, base_hum, base_co2, _ = self._normal_targets()
+        base_temp = min(base_temp, t.temp_high - 2)
+        base_hum = min(base_hum, t.humidity_high - 5)
+        base_co2 = min(base_co2, t.co2_high - 100)
+
+        def saturation(temp):
+            # Bolton 1980，摄氏度 -> hPa；RH = 实际水汽压 / 饱和水汽压。
+            # https://unidata.github.io/MetPy/v1.0/api/generated/metpy.calc.saturation_vapor_pressure.html
+            return 6.112 * math.exp(17.67 * temp / (temp + 243.5))
+
+        if not hasattr(self, '_demo'):
+            self._demo = dict(temp=base_temp, vapor=saturation(base_temp)*base_hum/100,
+                              co2=base_co2, smoke=BASE_SMOKE_PPM)
+        state = self._demo
+        # 高 CO2 在此假设为人员聚集/通风不足，伴随小幅热量、水汽变化；
+        # 烟雾独立模拟颗粒物来源，不强制解释为火灾，不强制升温或升 CO2。
+        occupied = 'co2' in active
+        temp_target = base_temp + (0.6 if occupied else 0) - (0.4 if 'humidity' in active else 0)
+        if 'temperature' in active:
+            temp_target = min(TEMPERATURE_MAX - .2, t.temp_high + 3)
+        delta = .22*(temp_target-state['temp']) + self._rng.gauss(0, .04)
+        state['temp'] = _clamp(state['temp'] + _clamp(delta, -1.2, 1.2), TEMPERATURE_MIN, TEMPERATURE_MAX)
+        # 单独升温不注入额外水汽，因此相对湿度随温度升高下降。
+        vapor_target = saturation(base_temp)*(base_hum + (2 if occupied else 0))/100
+        if 'humidity' in active:
+            vapor_target = saturation(state['temp'])*min(99, t.humidity_high + 8)/100
+        state['vapor'] += .20*(vapor_target-state['vapor'])
+        humidity = _clamp(100*state['vapor']/saturation(state['temp']) + self._rng.gauss(0, .12), HUMIDITY_MIN, HUMIDITY_MAX)
+        co2_target = min(CO2_MAX - 50, t.co2_high + 500) if occupied else base_co2
+        state['co2'] = _clamp(state['co2'] + .25*(co2_target-state['co2']) + self._rng.gauss(0, 4), CO2_MIN, CO2_MAX)
+        smoke_target = min(SMOKE_PPM_MAX-50, t.smoke_high+180) if 'smoke' in active else BASE_SMOKE_PPM
+        state['smoke'] = _clamp(state['smoke'] + .3*(smoke_target-state['smoke']), SMOKE_PPM_MIN, SMOKE_PPM_MAX)
+        temperature = round(state['temp'], 1)
+        humidity = round(humidity, 1)
+        co2 = round(state['co2'])
+        alarm, smoke = derive_alarms(temperature, humidity, co2, state['smoke'], t)
+        sample = dict(device_id=self.config.device_id, temperature=temperature,
+                      humidity=humidity, co2=co2, smoke=int(smoke), alarm=int(alarm))
+        validate_payload(sample, t)
         return sample
 
     def next_sample(self) -> dict[str, Any]:

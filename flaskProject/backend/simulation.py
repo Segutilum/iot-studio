@@ -53,27 +53,39 @@ class SimulationController:
         self.stop_event = threading.Event()
         self.thread = None
         self.state = dict(running=False, connected=False, mode='stopped', stopping=False,
-                          sent=0, device_id='web-sim-001', error='', latest=None)
+                          sent=0, device_id='web-sim-001', error='', latest=None, anomalies=[])
 
     def snapshot(self):
         with self.lock:
-            return dict(self.state)
+            return {**self.state, 'anomalies': list(self.state['anomalies'])}
 
-    def command(self, mode):
-        if mode not in ('normal', 'abnormal', 'stop'):
-            raise ValueError('操作只支持 normal、abnormal、stop')
+    def command(self, mode, anomalies=None):
+        if mode not in ('normal', 'abnormal', 'custom', 'stop'):
+            raise ValueError('仿真操作无效')
+        allowed = ('temperature', 'humidity', 'co2', 'smoke')
+        if mode == 'custom':
+            if (not isinstance(anomalies, list) or len(anomalies) > 4
+                    or any(not isinstance(x, str) or x not in allowed for x in anomalies)
+                    or len(set(anomalies)) != len(anomalies)):
+                raise ValueError('请选择有效的异常传感器')
+            selected = [x for x in allowed if x in anomalies]
+        elif anomalies is not None:
+            raise ValueError('只有 custom 模式可以指定异常传感器')
+        else:
+            selected = ['temperature', 'smoke'] if mode == 'abnormal' else []
         with self.lock:
             if mode == 'stop':
                 self.stop_event.set()
                 self.wake.set()
                 self.state['stopping'] = self.state['running']
-                return dict(self.state)
+                return self.snapshot()
             if self.state['stopping']:
                 raise ValueError('仿真正在停止，请稍后再开启')
             if self.thread and self.thread.is_alive():
                 self.state['mode'] = mode
+                self.state['anomalies'] = selected
                 self.wake.set()
-                return dict(self.state)
+                return self.snapshot()
             module = load_simulator()
             try:
                 args, config = self.settings_factory(module)
@@ -82,11 +94,11 @@ class SimulationController:
             self.stop_event.clear()
             self.wake.clear()
             self.state.update(running=True, connected=False, mode=mode, stopping=False,
-                              sent=0, error='', latest=None, device_id=config.device_id)
+                              sent=0, error='', latest=None, device_id=config.device_id, anomalies=selected)
             self.thread = threading.Thread(target=self._run, args=(module, args, config), daemon=True,
                                            name='iot-web-simulation')
             self.thread.start()
-            return dict(self.state)
+            return self.snapshot()
 
     def close(self):
         self.command('stop')
@@ -134,9 +146,10 @@ class SimulationController:
                 with self.lock:
                     self.wake.clear()
                     mode = self.state['mode']
+                    anomalies = list(self.state['anomalies'])
                 if not connected.is_set():
                     raise RuntimeError('MQTT连接已断开，请检查后重新开启仿真')
-                sample = generator.next_demo_sample(mode)
+                sample = generator.next_demo_sample(mode, anomalies)
                 info = client.publish(args.topic, module.encode_payload(sample), qos=args.qos, retain=False)
                 if info.rc != 0:
                     raise RuntimeError('MQTT发布失败，请检查连接和主题权限')
@@ -163,7 +176,7 @@ class SimulationController:
                 except Exception:
                     pass
             with self.lock:
-                self.state.update(running=False, connected=False, stopping=False, mode='stopped')
+                self.state.update(running=False, connected=False, stopping=False, mode='stopped', anomalies=[])
 
 
 def install_simulation(app, controller=None):
@@ -179,10 +192,10 @@ def install_simulation(app, controller=None):
     @api.post('/api/simulation')
     def control():
         data = request.get_json(silent=True)
-        if not isinstance(data, dict) or set(data) != {'mode'}:
+        if not isinstance(data, dict) or 'mode' not in data or set(data)-{'mode','anomalies'}:
             return jsonify(error='请指定仿真模式'), 400
         try:
-            return jsonify(controller.command(data['mode']))
+            return jsonify(controller.command(data['mode'], data.get('anomalies')))
         except ValueError as error:
             return jsonify(error=str(error)), 400
         except Exception:

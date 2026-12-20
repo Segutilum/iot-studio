@@ -62,6 +62,7 @@ class SimulationTests(unittest.TestCase):
         first_thread = self.controller.thread
         self.controller.command('abnormal')
         wait_for(lambda: self.controller.snapshot()['latest']['smoke'] == 1)
+        wait_for(lambda: self.controller.snapshot()['latest']['temperature'] >= self.config.thresholds.temp_high)
         row = self.controller.snapshot()['latest']
         self.assertEqual(row['alarm'], 1)
         self.assertGreaterEqual(row['temperature'], self.config.thresholds.temp_high)
@@ -82,7 +83,8 @@ class SimulationTests(unittest.TestCase):
         thread = self.controller.thread
         for _ in range(10): self.controller.command('abnormal')
         self.assertIs(self.controller.thread, thread)
-        self.assertTrue(all(r['smoke'] == r['alarm'] == 1 for _, r in self.client.messages))
+        wait_for(lambda: self.controller.snapshot()['latest']['smoke'] == 1)
+        self.assertEqual(self.controller.snapshot()['latest']['alarm'], 1)
 
     def test_connection_failure_and_retry(self):
         self.client.loop_start = lambda: self.client.on_connect(self.client, None, None, 5)
@@ -110,8 +112,8 @@ class SimulationTests(unittest.TestCase):
             for _ in range(30):
                 row = generator.next_demo_sample(mode)
                 self.assertEqual(set(row), set(self.module.REQUIRED_FIELDS))
-                self.assertEqual(row['alarm'], int(mode == 'abnormal'))
                 self.module.validate_payload(row, config.thresholds)
+            self.assertEqual(row['alarm'], int(mode == 'abnormal'))
 
     def test_api_requires_login_csrf_and_fixed_modes(self):
         app = Flask(__name__)
@@ -129,7 +131,71 @@ class SimulationTests(unittest.TestCase):
             self.assertEqual(client.post('/api/simulation', json=data, headers=headers).status_code, 400)
         self.assertEqual(client.post('/api/simulation', json={'mode': 'abnormal'}, headers=headers).status_code, 200)
         wait_for(lambda: self.controller.snapshot()['sent'] > 0)
+        wait_for(lambda: self.controller.snapshot()['latest']['smoke'] == 1)
         self.assertEqual(client.get('/api/simulation').json['latest']['smoke'], 1)
+
+    def test_independent_controls_and_combination(self):
+        t = self.config.thresholds
+        for sensor in ('temperature', 'humidity', 'co2', 'smoke'):
+            generator = self.module.SensorSimulator(self.config)
+            control = self.module.SensorSimulator(self.config)
+            samples = [generator.next_demo_sample('custom', [sensor]) for _ in range(100)]
+            normal = [control.next_demo_sample('normal') for _ in range(100)]
+            for row in samples: self.module.validate_payload(row)
+            last = samples[-1]
+            self.assertEqual(last['alarm'], 1, sensor)
+            self.assertEqual(last['smoke'], int(sensor == 'smoke'))
+            if sensor == 'temperature':
+                self.assertGreater(last['temperature'], t.temp_high)
+                self.assertLess(last['humidity'], normal[-1]['humidity'] - 8)
+                self.assertLess(last['co2'], t.co2_high)
+            elif sensor == 'humidity':
+                self.assertGreater(last['humidity'], t.humidity_high)
+                self.assertLess(last['temperature'], t.temp_high)
+                self.assertLess(last['co2'], t.co2_high)
+            elif sensor == 'co2':
+                self.assertGreater(last['co2'], t.co2_high)
+                self.assertLess(last['temperature'], t.temp_high)
+                self.assertLess(last['humidity'], t.humidity_high)
+            else:
+                self.assertEqual(last['temperature'], normal[-1]['temperature'])
+                self.assertEqual(last['co2'], normal[-1]['co2'])
+            recovered = [generator.next_demo_sample('normal') for _ in range(100)]
+            self.assertEqual(recovered[-1]['alarm'], 0)
+            self.assertTrue(any(r['alarm'] for r in recovered[:3]), '不应在撤除异常时伪造立即恢复')
+            all_rows = samples + recovered
+            for before, after in zip(all_rows, all_rows[1:]):
+                self.assertLessEqual(abs(after['temperature']-before['temperature']), 1.31)
+        generator = self.module.SensorSimulator(self.config)
+        for _ in range(100): row = generator.next_demo_sample('custom', ['temperature', 'humidity', 'co2', 'smoke'])
+        self.assertGreater(row['temperature'], t.temp_high)
+        self.assertGreater(row['humidity'], t.humidity_high)
+        self.assertGreater(row['co2'], t.co2_high)
+        self.assertEqual(row['smoke'], 1)
+        self.controller.command('custom', ['humidity'])
+        wait_for(lambda: self.controller.snapshot()['sent'] > 0)
+        thread = self.controller.thread
+        self.controller.command('custom', ['co2','smoke'])
+        self.assertEqual(self.controller.snapshot()['anomalies'], ['co2','smoke'])
+        self.assertIs(self.controller.thread, thread)
+
+    def test_custom_api_input(self):
+        app = Flask(__name__)
+        with patch.dict('os.environ', {'SECRET_KEY': 'web-simulation-test-only'}):
+            install_auth(app, MagicMock(), Path('.'))
+        install_simulation(app, self.controller)
+        client = app.test_client()
+        with client.session_transaction() as s:s.update(user_id=1,username='test',csrf='token')
+        headers = {'X-CSRF-Token':'token'}
+        for values in ['humidity', [1], [['smoke']], ['temperature','temperature'], ['unknown'], None]:
+            self.assertEqual(client.post('/api/simulation',json=dict(mode='custom',anomalies=values),headers=headers).status_code,400)
+        self.assertEqual(client.post('/api/simulation',json=dict(mode='normal',anomalies=['smoke']),headers=headers).status_code,400)
+        response=client.post('/api/simulation',json=dict(mode='custom',anomalies=['humidity']),headers=headers)
+        self.assertEqual(response.status_code,200)
+        self.assertEqual(response.json['anomalies'],['humidity'])
+        snapshot=self.controller.snapshot()
+        snapshot['anomalies'].append('smoke')
+        self.assertEqual(self.controller.snapshot()['anomalies'],['humidity'])
 
     def test_receiver_connection_fallback(self):
         parser = self.module.build_parser()

@@ -5,12 +5,12 @@
 安装更新后的依赖 `pip install -r backend/requirements.txt`，重启 Flask 后，已登录的看板可直接控制 `vd_inject` 的模拟器：
 
 - **开启仿真**：每隔约2秒发送正常随机数据；按钮变为“停止仿真”，再次点击即可停止。
-- **异常数据**：可直接启动异常仿真，或将正在运行的仿真立即切换为高温、烟雾报警（`alarm=1`、`smoke=1`）；按钮变为“恢复正常”，点击后回到正常读数。
+- **温度异常 / 湿度异常 / CO₂异常 / 烟雾异常**：四个独立开关，可单独开启或叠加。点击后从当前读数逐渐向异常目标变化，实际值达到阈值才报警；再次点击只撤除该异常源。点击“恢复全部”撤除所有异常源，数值逐渐回落，报警不会被强行清零。
 - 网页专用测试设备编号固定为 `web-sim-001`，客户端 ID 自动生成，不覆盖真实设备。开始或切换模式后图表自动选中测试设备。已发出的消息不可撤回，切换后从下一次发送开始使用新模式。
 - 模拟数据仍走 **网页控制 → vd_inject 模型 → EMQX → MQTTprj → MySQL → 看板查询**，后端仿真模块不直接写入数据库。必须先启动 EMQX、MySQL 和 `MQTTprj/mqtt_sub_mysql.py`；“已发布”只表示发送到 MQTT，不代表已入库。
 - 连接、主题、阈值等沿用 `vd_inject/config.py` 和环境变量。未单独设置的 MQTT 地址、端口、主题、用户名和密码回退到 `MQTTprj/config.py`。不要把包含密码的 `config.py` 提交到仓库。发送周期可通过 `SIM_INTERVAL` 配置（网页最小1秒）；网页模式一直运行到停止或后端退出，不使用脚本的 `SIM_COUNT`。
-- 调用的是仓库内固定脚本的模型与 MQTT 客户端，没有开放运行任意脚本的能力。网页模式强制正常/异常；原命令行的随机异常、恢复和冷却逻辑保持原样。
-- `GET /api/simulation` 查询状态；`POST /api/simulation` 接受 `{"mode":"normal"}`、`{"mode":"abnormal"}`、`{"mode":"stop"}`，均需登录，POST 同时校验 CSRF。多用户共享一个网页仿真任务，重复点击不重复创建线程。重启后端自动停止任务。当前控制状态在单个 Flask 进程内维护，请使用项目默认单进程启动方式。
+- 调用的是仓库内固定脚本的模型与 MQTT 客户端，没有开放运行任意脚本的能力。网页模式使用独立的连续环境状态：加热时在水汽未增加的假设下相对湿度下降；高湿模拟水汽注入并有小幅冷却；高CO₂模拟人员聚集/通风不足并有轻微温湿变化；单独烟雾仅代表颗粒物，不强制升温或提高CO₂。各异常可以组合。此为教学用简化模型，不是校准后的真实环境预测；原命令行的随机异常状态机保持原样。
+- `GET /api/simulation` 查询状态；`POST /api/simulation` 接受 `{"mode":"normal"}`、`{"mode":"custom","anomalies":["temperature","humidity","co2","smoke"]}`（可选其中任意子集）、`{"mode":"stop"}`；旧 `abnormal` 模式仍兼容高温+烟雾组合，均需登录，POST 同时校验 CSRF。多用户共享一个网页仿真任务，重复点击不重复创建线程。重启后端自动停止任务。当前控制状态在单个 Flask 进程内维护，请使用项目默认单进程启动方式。
 
 验证：`python -m unittest discover -s backend/tests -p test_simulation.py -v`（在 flaskProject 目录）。
 
@@ -137,3 +137,5 @@ mysql -u root -p < backend/migrations/20261217_add_co2_smoke_alarm.sql
 - 通过 Pull Request / Merge Request 合并，至少 1 名队友审阅
 - 提交信息前缀：`feat:` / `fix:` / `docs:`
 - `config.py` 含数据库密码，已被 `.gitignore` 忽略，**不要提交**
+
+温湿联动使用水汽压与饱和水汽压之比推导相对湿度，采用 Bolton 1980 饱和水汽压近似；参考 [MetPy 饱和水汽压公式](https://unidata.github.io/MetPy/v1.0/api/generated/metpy.calc.saturation_vapor_pressure.html) 和 [相对湿度定义](https://unidata.github.io/MetPy/latest/api/generated/metpy.calc.relative_humidity_from_dewpoint.html)。湿度、CO₂、烟雾其他关联及响应速度为教学场景假设，不代表所有真实环境。CO₂图表量程会根据读数上扩，保证越限数据可见。
