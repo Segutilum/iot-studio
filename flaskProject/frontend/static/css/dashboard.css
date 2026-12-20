@@ -116,13 +116,15 @@ select {
   box-shadow: 0 0 0 4px rgba(34, 197, 94, 0.15);
 }
 
-.status.error {
+.status.error,
+.status.alarm {
   color: var(--danger);
   background: var(--danger-soft);
   border-color: #f7caca;
 }
 
-.status.error::before {
+.status.error::before,
+.status.alarm::before {
   background: #ef4444;
   box-shadow: 0 0 0 4px rgba(239, 68, 68, 0.14);
 }
@@ -279,11 +281,22 @@ select:focus {
   border-color: #efbcbc;
 }
 
-.btn-warning:hover,
-.btn-warning[aria-pressed="true"] {
+.btn-warning:hover {
   color: var(--danger);
   border-color: #dc8e8e;
   background: var(--danger-soft);
+}
+
+.btn-warning[aria-pressed="true"] {
+  color: #fff;
+  border-color: var(--danger);
+  background: var(--danger);
+  box-shadow: 0 0 0 3px rgba(185, 28, 28, 0.12);
+}
+
+.btn-warning[aria-pressed="true"]:hover {
+  border-color: #991b1b;
+  background: #991b1b;
 }
 
 .simulation-error {
