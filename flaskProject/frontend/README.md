@@ -5,8 +5,15 @@
 - `index.html`：页面骨架
 - `static/css/dashboard.css`：样式
 - `static/js/dashboard.js`：轮询、卡片渲染、设备筛选、ECharts 折线图
+- `login.html`、`register.html`：登录和注册页面
+- `static/js/api.js`、`static/js/auth.js`：同源会话、CSRF、注册登录与退出
+- `static/css/auth.css`：独立的账号页面样式，复用看板配色
 
 ## 页面功能
+
+- “开启仿真”持续发送正常随机数据，再次点击停止；“异常数据”立即发送高温、烟雾报警数据，再次点击恢复正常。图表自动选中 `web-sim-001`。状态显示连接、发布条数或错误。使用前需启动 EMQX、MySQL、MQTTprj 入库程序并重启更新后的 Flask，见后端说明。
+
+- 未登录访问看板时进入 `/login.html`；注册账号后登录，顶部显示当前账号，可点击“退出登录”。登录状态失效时回到登录页。账号保存在后端配置对应的 MySQL `users` 表中，部署步骤见后端说明。
 
 - 顶部显示接口状态和最后更新时间，每 2 秒自动刷新；
 - 数据概览展示接入设备数、平均温度、平均湿度和当前历史数据点数量；
@@ -26,7 +33,7 @@
 ## 修改注意
 
 1. **纯静态，无模板渲染**：`index.html` 不经过 Jinja，不能使用 `{{ }}`、`{% %}`、`url_for()`。
-2. **路径**：资源引用使用相对路径 `static/css/...`、`static/js/...`（对应 `/static/...`）。新增 CSS/JS/图片放进 `frontend/static/` 对应子目录；新增独立 HTML 页面需要后端加路由（目前只提供 `/` 和 `/static/*`）。
+2. **路径**：资源引用使用 `static/css/...`、`static/js/...`（对应 `/static/...`）。新增 CSS/JS/图片放进 `frontend/static/` 对应子目录；独立 HTML 页面由后端提供路由，目前包含 `/`、`/login.html`、`/register.html` 和兼容入口 `/index.html`。
 3. **API 地址**：使用同源相对路径 `/api/...`，保持 `dashboard.js` 中 `API_BASE = ''`，不要硬编码 `http://127.0.0.1:5000`。
 4. **接口契约**：见 `backend/README.md`。字段、时间格式、错误处理不要单方面修改；需要新字段或新接口时先和后端沟通并同步文档。
 5. **DOM 契约**：`dashboard.js` 依赖以下 id/class，改名需与 JS 负责人同步：

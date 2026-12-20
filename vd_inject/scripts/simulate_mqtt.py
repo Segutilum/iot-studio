@@ -297,6 +297,25 @@ class SensorSimulator:
         self._recovering = False
         self._cooldown = self.config.cooldown_ticks  # 开头先保持正常，避免一上来就报警
 
+    def next_demo_sample(self, mode: str) -> dict[str, Any]:
+        """网页手动测试：正常数据或立即触发高温、烟雾；保留六字段契约。"""
+        if mode not in ('normal', 'abnormal'):
+            raise ValueError('演示模式无效')
+        sample = self.next_sample()
+        thresholds = self.config.thresholds
+        # 手动正常模式必须保持正常，不受随机事件或低阈值配置影响。
+        sample['temperature'] = min(sample['temperature'], round(thresholds.temp_high - 0.2, 1))
+        sample['humidity'] = min(sample['humidity'], round(thresholds.humidity_high - 0.2, 1))
+        sample['co2'] = min(sample['co2'], thresholds.co2_high - 1)
+        sample['smoke'] = 0
+        sample['alarm'] = 0
+        if mode == 'abnormal':
+            sample['temperature'] = round(min(TEMPERATURE_MAX, thresholds.temp_high + self._rng.uniform(1, 2)), 1)
+            sample['smoke'] = 1
+            sample['alarm'] = 1
+        validate_payload(sample, thresholds)
+        return sample
+
     def next_sample(self) -> dict[str, Any]:
         """生成下一条遥测报文（已通过 ``validate_payload`` 校验）。"""
 

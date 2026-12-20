@@ -65,6 +65,10 @@ python backend/app.py
 
 浏览器访问 <http://127.0.0.1:5000/>
 
+登录后可点击 **开启仿真** 发送正常随机数据，点击 **异常数据** 立即切换高温、烟雾报警。两个按钮运行后分别变为“停止仿真”和“恢复正常”；图表会自动选择 `web-sim-001` 测试设备。网页复用 `vd_inject` 模型，仍通过 EMQX 和 MQTTprj 入库，因此请先启动步骤3的 MQTT 接收程序。升级后需重新安装 `backend/requirements.txt` 并重启 Flask。仿真配置见 [网页仿真说明](flaskProject/backend/README.md#网页仿真按钮)。
+
+首次访问会进入登录页，可点击“注册账号”创建账号后查看原有看板。已有数据库只需在原配置对应的数据库中执行 `flaskProject/backend/migrations/20261217_add_users.sql` 新增账号表，数据库连接配置和传感器表保持原样。请勿为增加账号功能重复执行含示例数据的 `schema.sql`。详见 [账号功能说明](flaskProject/backend/README.md#账号功能已有项目升级)。
+
 ## 协作约定
 
 完整的协作与改动规范见 **[CONTRIBUTING.md](CONTRIBUTING.md)**，要点：

@@ -16,6 +16,8 @@
         <p class="subtitle">MQTT 数据入库 · 温度 / 湿度 / CO₂ / 烟感实时监测</p>
       </div>
       <div class="meta">
+        <span class="meta-item">当前账号：<span id="current-user">--</span></span>
+        <button id="logout" class="btn btn-ghost" type="button">退出登录</button>
         <span id="status" class="status" aria-live="polite">加载中…</span>
         <span class="meta-item">最后更新：<span id="last-update">--</span></span>
       </div>
@@ -54,6 +56,14 @@
         </div>
       </section>
 
+      <section class="toolbar simulation-toolbar" aria-label="仿真数据测试">
+        <div class="toolbar-actions">
+          <button id="simulation-toggle" class="btn" type="button" disabled>开启仿真</button>
+          <button id="simulation-abnormal" class="btn btn-ghost btn-warning" type="button" disabled aria-pressed="false">异常数据</button>
+        </div>
+        <span id="simulation-status" class="refresh-hint" role="status" aria-live="polite">正在读取仿真状态…</span>
+      </section>
+
       <section id="device-cards" class="device-cards">
         <p class="empty">加载中…</p>
       </section>
@@ -77,6 +87,8 @@
   </div>
 
   <script src="https://cdn.jsdelivr.net/npm/echarts@5/dist/echarts.min.js"></script>
+  <script src="static/js/api.js"></script>
   <script src="static/js/dashboard.js"></script>
+  <script src="static/js/simulation.js"></script>
 </body>
 </html>

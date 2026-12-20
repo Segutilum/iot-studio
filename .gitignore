@@ -10,3 +10,7 @@ __pycache__/
 
 # 本地配置文件（含数据库/EMQX 密码，禁止提交）
 config.py
+
+# 本地登录密钥
+instance/
+.session-secret
