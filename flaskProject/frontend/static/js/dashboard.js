@@ -84,9 +84,24 @@ function showEmptyChart(text) {
   }, true);
 }
 
-function setStatus(kind, text) {
+function setStatus(kind, text, detail = text) {
   statusEl.textContent = text;
-  statusEl.className = kind === 'ok' ? 'status ok' : 'status error';
+  statusEl.className = { ok: 'status ok', alarm: 'status alarm', error: 'status error' }[kind] || 'status';
+  statusEl.title = detail;
+}
+
+function updateMonitoringStatus(rows) {
+  const alerts = rows.filter(row => toNumber(row.alarm) === 1 || toNumber(row.smoke) === 1);
+  if (alerts.length) {
+    setStatus('alarm', `环境告警（${alerts.length}台）`,
+      `接口连接正常；报警设备：${alerts.map(row => row.device_id).join('、')}`);
+  } else if (!rows.length) {
+    setStatus('empty', '暂无数据', '接口连接正常，尚未收到设备数据');
+  } else if (rows.some(row => toNumber(row.alarm) !== 0 || toNumber(row.smoke) !== 0)) {
+    setStatus('empty', '状态未知', '接口连接正常，部分设备缺少有效报警或烟感状态');
+  } else {
+    setStatus('ok', '监测正常', '接口连接正常，所有设备的最新数据均未报警');
+  }
 }
 
 function averageByKey(rows, key) {
@@ -251,6 +266,7 @@ function buildHistoryOption(rows) {
   const temperatureData = seriesData(rows, 'temperature');
   const humidityData = seriesData(rows, 'humidity');
   const co2Data = seriesData(rows, 'co2');
+  const co2AxisMax = Math.max(CO2_AXIS_MAX, Math.ceil(Math.max(0, ...co2Data.filter(Number.isFinite)) / 500) * 500);
 
   return {
     animation: false,
@@ -307,8 +323,8 @@ function buildHistoryOption(rows) {
         name: 'CO₂ (ppm)',
         position: 'right',
         min: CO2_AXIS_MIN,
-        max: CO2_AXIS_MAX,
-        interval: 200,
+        max: co2AxisMax,
+        interval: co2AxisMax / 5,
         nameTextStyle: { color: '#7b8ba3', fontSize: 12 },
         axisLabel: { color: '#7b8ba3', fontSize: 11 },
         splitLine: { show: false },
@@ -491,10 +507,10 @@ async function refresh() {
     historyData = Array.isArray(history) ? history : [];
     renderDashboard();
 
-    setStatus('ok', '正常');
+    updateMonitoringStatus(latestData);
     lastUpdateEl.textContent = new Date().toLocaleTimeString('zh-CN', { hour12: false });
   } catch (err) {
-    setStatus('error', '刷新失败，重试中…');
+    setStatus('error', '连接异常，重试中…', '查询接口失败，页面可能暂时保留上一次的数据');
     if (!latestData.length && !historyData.length) {
       cardsEl.innerHTML = '<p class="empty">暂时无法获取数据，重试中…</p>';
       showEmptyChart('数据加载失败，正在重试…');
