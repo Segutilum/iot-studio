@@ -32,7 +32,10 @@ if (chartsAvailable) {
 }
 
 window.addEventListener('resize', () => {
-  if (historyChart) historyChart.resize();
+  if (historyChart) {
+    historyChart.resize();
+    renderDashboard();
+  }
 });
 
 function escapeHtml(value) {
@@ -141,7 +144,7 @@ function renderCards(latest) {
             <span class="secondary-label">CO₂</span>
             <strong class="secondary-value">${formatValue(row.co2, 0)}<small>ppm</small></strong>
           </div>
-          <div class="secondary-item">
+          <div class="secondary-item ${smokeDanger ? 'smoke-warning' : ''}">
             <span class="secondary-label">烟感</span>
             <strong class="status-value ${smokeClass}">${binaryStatus(row.smoke, '烟雾')}</strong>
           </div>
@@ -224,6 +227,20 @@ function buildHistoryOption(rows) {
   });
 
   const smokeData = seriesData(rows, 'smoke');
+  // 只在烟感触发的时间段着色；保持原始 0/1 数据用于提示和缩放。
+  const smokeAreas = [];
+  for (let start = 0; start < smokeData.length; start += 1) {
+    if (smokeData[start] !== 1) continue;
+    let end = start;
+    while (end + 1 < smokeData.length && smokeData[end + 1] === 1) end += 1;
+    smokeAreas.push([
+      // 单点分类轴没有时间跨度，使用绘图区宽度保留烟雾背景提示。
+      smokeData.length === 1 ? { x: 64 } : { xAxis: start === 0 ? 'min' : start - 0.5 },
+      smokeData.length === 1 ? { x: historyChart.getWidth() - (narrow ? 96 : 140) }
+        : { xAxis: end === smokeData.length - 1 ? 'max' : end + 0.5 },
+    ]);
+    start = end;
+  }
   const temperatureData = seriesData(rows, 'temperature');
   const humidityData = seriesData(rows, 'humidity');
   const co2Data = seriesData(rows, 'co2');
@@ -292,6 +309,7 @@ function buildHistoryOption(rows) {
       {
         type: 'value',
         name: '烟感',
+        show: false,
         position: 'right',
         offset: narrow ? 46 : 64,
         min: 0,
@@ -358,10 +376,19 @@ function buildHistoryOption(rows) {
         yAxisIndex: 2,
         step: 'end',
         data: smokeData,
-        showSymbol: true,
-        symbol: 'circle',
-        symbolSize: 7,
-        lineStyle: { width: 2 },
+        showSymbol: false,
+        lineStyle: { opacity: 0 },
+        itemStyle: { color: '#dc2626' },
+        emphasis: { disabled: true },
+        tooltip: {
+          valueFormatter: (value) => binaryStatus(value, '烟雾'),
+        },
+        markArea: {
+          silent: true,
+          itemStyle: { color: 'rgba(220, 38, 38, 0.09)' },
+          label: { show: false },
+          data: smokeAreas,
+        },
       },
       {
         name: '报警事件',
